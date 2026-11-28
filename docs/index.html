@@ -187,6 +187,15 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 .losRes.ok{background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.5)}
 .losRes.warn{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5)}
 .losRes.bad{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.5)}
+
+/* v3.37 XMIT ID */
+.xmGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.xmGrid label{display:flex;flex-direction:column;gap:3px}.xmGrid select{width:100%}
+.xmMeters{margin-top:8px}.xmBar{position:relative;height:10px;background:#1e293b;border-radius:5px;overflow:hidden;margin:2px 0 6px}
+.xmBar i{display:block;height:100%;width:0;background:#22c55e;transition:width .08s}.xmBar b{position:absolute;top:0;bottom:0;width:2px;background:#f5a524;left:-10px}
+.xmRow{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(148,163,184,.15)}
+.xmRow select{margin-top:4px;max-width:200px}.xmBtns{display:flex;gap:4px;flex-shrink:0}
+@media(max-width:560px){.xmGrid{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header>
@@ -204,7 +213,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 </header>
 <div id="updBanner" hidden><b id="updTitle"></b><div class="btns"><button class="btn sm alt" id="updNotes">What's new</button><a class="btn sm" id="updGo">Update</a><button class="btn sm alt" id="updLater">Later</button></div><div id="updBody" class="small mut" hidden style="white-space:pre-wrap;margin-top:8px"></div></div>
 <nav id="tabs">
-<button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg">Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="los">LOS</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
+<button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg">Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="los">LOS</button><button data-t="xmit" hidden>XMIT ID</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
 </nav>
 <div id="acBar" hidden><span id="acBarTx"></span><button class="btn sm" id="acBarYes">Yes, show me</button><button class="btn sm alt" id="acBarNo">Not now</button></div>
 <div id="admModal" hidden><div class="card">
@@ -732,6 +741,29 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div class="small" style="margin-top:6px">Second opinion: <a href="https://myz06vette.github.io/rf-los" target="_blank" rel="noopener">Mike's RF Line of Sight (N4MXB) ↗</a></div>
  </div>
 </section>
+<section id="xmit" hidden>
+ <div class="card">
+  <h2 style="margin:0 0 4px">📻 XMIT ID <span class="mut small">(admins only – for debugging)</span></h2>
+  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail, audio shape, hum) and groups them into radios. Everything is saved for all admins. Experimental – a guide, not proof.</div>
+  <div class="xmGrid">
+   <label class="small">Audio input <select id="xmDev"><option value="">Default input</option></select></label>
+   <label class="small">What's connected <select id="xmMode"><option value="spk">Speaker / line out (squelched audio)</option><option value="disc">Data socket / discriminator (squelch open, raw)</option></select></label>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+   <button class="btn" id="xmGo">▶ Start listening</button>
+   <label class="small">Trigger <input id="xmSens" type="range" min="6" max="30" value="15" style="vertical-align:middle;width:110px"> <span id="xmSensV">15 dB</span></label>
+   <label class="small">Match <input id="xmStrict" type="range" min="5" max="30" value="12" style="vertical-align:middle;width:90px"> <span id="xmStrictV">normal</span></label>
+  </div>
+  <div class="xmMeters"><div class="small">Level <span id="xmLvT" class="mut"></span></div><div class="xmBar"><i id="xmLv"></i><b id="xmTh"></b></div>
+   <div class="small">Noise (high-frequency) <span id="xmHfT" class="mut"></span></div><div class="xmBar"><i id="xmHf" style="background:#38bdf8"></i></div></div>
+  <div id="xmState" class="small" style="margin-top:6px">Stopped.</div>
+  <div id="xmLast" style="margin-top:8px"></div>
+  <div class="mut small" style="margin-top:6px">Tips: turn off any "audio enhancements" for the input in Windows; on a speaker feed set the volume once and leave it; with the data socket, open the squelch fully.</div>
+ </div>
+ <div class="card"><h3 style="margin:0 0 6px">Radios <span class="mut small" id="xmRadN"></span></h3><div id="xmRadios" class="small"></div></div>
+ <div class="card"><h3 style="margin:0 0 6px">Transmissions <span class="mut small">(newest 50)</span></h3><div id="xmLog" class="small"></div></div>
+</section>
+
 
 
 
@@ -3414,5 +3446,174 @@ $("losSwap").onclick=function(){var a=LOS.A;LOS.A=LOS.B;LOS.B=a;var h=LOS.ha;LOS
 var _showTab336=showTab;showTab=function(t){_showTab336(t);if(t=="los"){losShowInputs();setTimeout(function(){losMap();if(!LM.res)losRun();else losProfile()},30)}};
 window.addEventListener("resize",function(){if(curTab=="los"){losMap();losProfile()}});
 if(curTab=="los")setTimeout(function(){losShowInputs();losMap();losRun()},300);
+
+/* ===== v3.37 (Pete 28 Nov 21:46): XMIT ID tab - admins only, for debugging. Transmitter "fingerprinting" from an audio
+   input (like XMIT_ID by KB8RLN). Each transmission is cut out of the audio and measured: key-up rise time and click,
+   CTCSS (exact Hz), squelch tail, audio spectrum shape, level, hum. Transmissions are grouped into radios by
+   similarity. Saved to xmitradios / xmitlog (admins only, database rules). Audio is only heard while you press Start;
+   the lists refresh only while this tab is on screen. ===== */
+var XM={on:false,ctx:null,src:null,proc:null,stream:null,sr:48000,mode:store("xm_mode")||"spk",sens:+(store("xm_sens")||15),strict:+(store("xm_strict")||12),
+ fl:240,rem:null,pre:[],preN:0,floor:null,ref:null,st:"idle",tx:null,quiet:0,lv:-99,hf:-99,radios:[],log:[],loadT:0,busy:false,lastRes:null,play:null};
+function xmDb(v){return 20*Math.log(Math.max(v,1e-9))/Math.LN10}
+function xmShowTab(){var b=document.querySelector('#tabs [data-t="xmit"]');if(!b)return;b.hidden=!FB.admin;b.textContent="XMIT ID"+(XM.on?" ●":"");if(!FB.admin&&curTab=="xmit")showTab("act")}
+setInterval(xmShowTab,5000);
+/* ---- audio in ---- */
+function xmDevices(){if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;navigator.mediaDevices.enumerateDevices().then(function(L){
+ var s=$("xmDev"),cur=s.value||store("xm_dev")||"",h='<option value="">Default input</option>';L.filter(function(d){return d.kind=="audioinput"&&d.deviceId&&d.deviceId!="default"}).forEach(function(d,i){h+='<option value="'+esc(d.deviceId)+'">'+esc(d.label||("Input "+(i+1)))+'</option>'});s.innerHTML=h;s.value=cur;if(s.value!=cur)s.value=""})}
+function xmStart(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("xmState").textContent="This browser can't use an audio input.";return}
+ var dev=$("xmDev").value,c={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1};if(dev)c.deviceId={exact:dev};
+ $("xmState").textContent="Asking for the audio input…";
+ navigator.mediaDevices.getUserMedia({audio:c}).then(function(st){XM.stream=st;var AC=window.AudioContext||window.webkitAudioContext;XM.ctx=new AC();XM.sr=XM.ctx.sampleRate;XM.fl=Math.round(XM.sr*0.005);
+  XM.src=XM.ctx.createMediaStreamSource(st);XM.proc=XM.ctx.createScriptProcessor(4096,1,1);XM.proc.onaudioprocess=function(e){xmBlock(e.inputBuffer.getChannelData(0))};
+  var g=XM.ctx.createGain();g.gain.value=0;XM.src.connect(XM.proc);XM.proc.connect(g);g.connect(XM.ctx.destination);
+  XM.on=true;XM.rem=null;XM.pre=[];XM.preN=0;XM.floor=null;XM.ref=null;XM.learn=[];XM.st="idle";XM.tx=null;store("xm_dev",dev);xmDevices();xmShowTab();
+  $("xmGo").textContent="■ Stop";var tr=st.getAudioTracks()[0];$("xmState").textContent="Listening on "+(tr&&tr.label||"default input")+" ("+XM.sr+" Hz). Learning the background level…";xmUi()})
+ .catch(function(e){$("xmState").textContent="Couldn't open the audio input ("+(e&&e.name||e)+").";})}
+function xmStop(){XM.on=false;try{XM.proc&&XM.proc.disconnect();XM.src&&XM.src.disconnect();XM.stream&&XM.stream.getTracks().forEach(function(t){t.stop()});XM.ctx&&XM.ctx.close()}catch(e){}
+ XM.ctx=XM.proc=XM.src=XM.stream=null;$("xmGo").textContent="▶ Start listening";$("xmState").textContent="Stopped.";xmShowTab()}
+$("xmGo").onclick=function(){XM.on?xmStop():xmStart()};
+$("xmMode").value=XM.mode;$("xmMode").onchange=function(){XM.mode=this.value;store("xm_mode",XM.mode);XM.floor=XM.ref=null;XM.learn=[];XM.st="idle";XM.tx=null};
+$("xmSens").value=XM.sens;$("xmSensV").textContent=XM.sens+" dB";$("xmSens").oninput=function(){XM.sens=+this.value;store("xm_sens",XM.sens);$("xmSensV").textContent=XM.sens+" dB"};
+function xmStrictTxt(v){return v<9?"strict":v<16?"normal":"loose"}
+$("xmStrict").value=XM.strict;$("xmStrictV").textContent=xmStrictTxt(XM.strict);$("xmStrict").oninput=function(){XM.strict=+this.value;store("xm_strict",XM.strict);$("xmStrictV").textContent=xmStrictTxt(XM.strict)};
+/* ---- 5 ms frames: level + high-frequency noise; find the start / end of each transmission ---- */
+function xmBlock(d){var x=d;if(XM.rem&&XM.rem.length){x=new Float32Array(XM.rem.length+d.length);x.set(XM.rem);x.set(d,XM.rem.length)}
+ var fl=XM.fl,n=Math.floor(x.length/fl);
+ for(var k=0;k<n;k++){var o=k*fl,s=0,h=0;for(var i=0;i<fl;i++){var v=x[o+i];s+=v*v;if(o+i>=2){var q=v-2*x[o+i-1]+x[o+i-2];h+=q*q}}
+  var fr=x.subarray(o,o+fl),lv=Math.max(-100,xmDb(Math.sqrt(s/fl))),hf=Math.max(-100,xmDb(Math.sqrt(h/fl)/2.45));xmFrame(new Float32Array(fr),lv,hf)}
+ XM.rem=x.slice(n*fl)}
+function xmFrame(fr,lv,hf){XM.lv=lv;XM.hf=hf;var spk=XM.mode=="spk",PRE=Math.round(0.5/0.005);
+ if(XM.learn!=null){XM.learn.push([lv,hf]);if(XM.learn.length<200)return;   /* first second: learn the background, no triggering */
+  var L1=XM.learn.map(function(v){return v[0]}).sort(function(a,b){return a-b}),H1=XM.learn.map(function(v){return v[1]}).sort(function(a,b){return a-b});XM.floor=L1[100];XM.ref=H1[100];XM.learn=null}
+ if(XM.st=="idle"){XM.pre.push(fr);if(XM.pre.length>PRE)XM.pre.shift();
+  if(spk){if(XM.floor==null)XM.floor=lv;else if(lv<XM.floor+6)XM.floor+=(lv-XM.floor)*(lv<XM.floor?0.2:0.01);else XM.floor+=0.0005;
+   var on=lv>XM.floor+XM.sens}
+  else{if(XM.ref==null)XM.ref=hf;else if(hf>XM.ref-6)XM.ref+=(hf-XM.ref)*0.02;var on=hf<XM.ref-XM.sens*0.7}
+  XM.cnt=on?(XM.cnt||0)+1:0;
+  if(XM.cnt>=2){XM.st="tx";XM.tx={pre:XM.pre.slice(),fr:[],lv:[],hf:[],floor:XM.floor,ref:XM.ref,t:Date.now()};XM.pre=[];XM.quiet=0;XM.cnt=0}
+  return}
+ var T=XM.tx;T.fr.push(fr);T.lv.push(lv);T.hf.push(hf);
+ var off=spk?lv<T.floor+XM.sens-6:hf>T.ref-4,hang=spk?160:12;   /* speaker: 0.8 s of quiet ends it (gaps between words); data socket: 60 ms of noise back */
+ XM.quiet=off?XM.quiet+1:0;
+ if(XM.quiet>=hang||T.fr.length>=6000){var cut=Math.max(1,T.fr.length-(XM.quiet>=hang?XM.quiet:0));XM.st="idle";XM.tx=null;XM.quiet=0;
+  if(cut*0.005>=0.15)setTimeout(function(){xmAnalyse(T,cut)},0)}}
+/* ---- measure one transmission ---- */
+function xmGoertzel(x,f,sr){var w=2*Math.PI*f/sr,c=2*Math.cos(w),s1=0,s2=0;for(var i=0;i<x.length;i++){var s0=x[i]+c*s1-s2;s2=s1;s1=s0}return(s1*s1+s2*s2-c*s1*s2)/(x.length*x.length)}
+function xmFFT(re,im){var n=re.length;for(var i=1,j=0;i<n;i++){var b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){var t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(var len=2;len<=n;len<<=1){var a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(var i=0;i<n;i+=len){var cr=1,ci=0;for(var j=0;j<len/2;j++){var ur=re[i+j],ui=im[i+j],vr=re[i+j+len/2]*cr-im[i+j+len/2]*ci,vi=re[i+j+len/2]*ci+im[i+j+len/2]*cr;
+  re[i+j]=ur+vr;im[i+j]=ui+vi;re[i+j+len/2]=ur-vr;im[i+j+len/2]=ui-vi;var t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+var CTCSS=[67,69.3,71.9,74.4,77,79.7,82.5,85.4,88.5,91.5,94.8,97.4,100,103.5,107.2,110.9,114.8,118.8,123,127.3,131.8,136.5,141.3,146.2,151.4,156.7,159.8,162.2,165.5,167.9,171.3,173.8,177.3,179.9,183.5,186.2,189.9,192.8,196.6,199.5,203.5,206.5,210.7,218.1,225.7,229.1,233.6,241.8,250.3,254.1];
+function xmAnalyse(T,cut){var sr=XM.sr,fl=XM.fl,spk=XM.mode=="spk",np=T.pre.length,nf=np+cut,x=new Float32Array(nf*fl);
+ T.pre.concat(T.fr.slice(0,cut)).forEach(function(f,i){x.set(f,i*fl)});
+ var t0=Math.max(0,(np-2)*fl),ms=Math.round(sr/1000),dur=cut*0.005,F={dur:+dur.toFixed(2),mode:XM.mode};
+ /* 1 ms envelopes around key-up */
+ var env=[],henv=[];for(var k=Math.max(0,t0-60*ms);k+ms<=Math.min(x.length,t0+400*ms);k+=ms){var s=0,h=0;for(var i=k;i<k+ms;i++){s+=x[i]*x[i];if(i>=2){var q=x[i]-2*x[i-1]+x[i-2];h+=q*q}}env.push(Math.sqrt(s/ms));henv.push(Math.sqrt(h/ms)/2.45)}
+ var base=Math.max(0,Math.round((t0-Math.max(0,t0-60*ms))/ms)),med=function(a){var b=a.slice().sort(function(p,q){return p-q});return b.length?b[Math.floor(b.length/2)]:0};
+ if(spk){var steady=med(env.slice(base+100,base+400))||med(env.slice(base));var a10=-1,a90=-1;for(var i=Math.max(0,base-40);i<env.length;i++){if(a10<0&&env[i]>=0.1*steady)a10=i;if(a90<0&&env[i]>=0.9*steady){a90=i;break}}
+  F.rise=(a10>=0&&a90>=0)?Math.min(300,a90-a10):0}
+ else{var idle=xmDb(med(henv.slice(0,Math.max(5,base-30)))),q=xmDb(med(henv.slice(base+100,base+300))),dr=idle-q,b10=-1,b90=-1;for(var i=Math.max(0,base-40);i<henv.length;i++){var v=xmDb(henv[i]);if(b10<0&&v<=idle-0.1*dr)b10=i;if(b90<0&&v<=idle-0.9*dr){b90=i;break}}
+  F.rise=(b10>=0&&b90>=0)?Math.min(300,b90-b10):0;F.quiet=+dr.toFixed(1)}
+ /* levels over the body (skip first 0.1 s) */
+ var L=T.lv.slice(20,cut).filter(function(v){return v>-90});F.level=+(med(L.length?L:T.lv.slice(0,cut))).toFixed(1);
+ var pk=0;for(var i=t0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]));F.peak=+xmDb(pk).toFixed(1);
+ var cp=0;for(var i=Math.max(0,t0-20*ms);i<Math.min(x.length,t0+40*ms);i++)cp=Math.max(cp,Math.abs(x[i]));F.click=+(xmDb(cp)-F.level).toFixed(1);
+ /* CTCSS + hum on a 1 kHz copy (0.15 s in, up to 3 s) */
+ var dsN=Math.round(sr/1000),dsR=sr/dsN,a0=t0+150*ms,a1=Math.min(x.length,a0+3000*ms),lo=[];for(var i=a0;i+dsN<=a1;i+=dsN){var s=0;for(var j=0;j<dsN;j++)s+=x[i+j];lo.push(s/dsN)}
+ F.ctcss=0;F.hum=-99;
+ if(lo.length>=400*dsR/1000){var mean=lo.reduce(function(p,q){return p+q},0)/lo.length;lo=new Float32Array(lo.map(function(v){return v-mean}));
+  var best=0,bf=0,P=[];for(var f=60;f<=260;f+=0.1){var p=xmGoertzel(lo,f,dsR);P.push(p);if(p>best){best=p;bf=f}}
+  var mp=med(P),i0=Math.round((bf-60)/0.1),fine=bf;
+  if(i0>0&&i0<P.length-1){var y0=P[i0-1],y1=P[i0],y2=P[i0+1],dd=(y0-2*y1+y2);if(dd)fine=bf+0.1*0.5*(y0-y2)/dd}
+  var rms=Math.sqrt(lo.reduce(function(p,q){return p+q*q},0)/lo.length)||1e-9;
+  if(xmDb(Math.sqrt(best/mp))>15&&fine>=66&&fine<=255){F.ctcss=+fine.toFixed(2);F.ctl=+(xmDb(Math.sqrt(2*best))-F.level).toFixed(1)}
+  F.hum=+(xmDb(Math.sqrt(2*Math.max(xmGoertzel(lo,50,dsR),xmGoertzel(lo,100,dsR))))-F.level).toFixed(1)}
+ /* average spectrum 300-3400 Hz in 10 bands (+ 3.4-6 kHz) relative to the total */
+ var N=2048,win=new Float32Array(N),acc=new Float64Array(N/2),cnt=0;for(var i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/(N-1));
+ for(var s0=t0+150*ms;s0+N<=x.length&&cnt<60;s0+=N){var re=new Float64Array(N),im=new Float64Array(N);for(var i=0;i<N;i++)re[i]=x[s0+i]*win[i];xmFFT(re,im);for(var i=0;i<N/2;i++)acc[i]+=re[i]*re[i]+im[i]*im[i];cnt++}
+ if(cnt){var edges=[];for(var b=0;b<=10;b++)edges.push(300*Math.pow(3400/300,b/10));edges.push(6000);var E=[],tot=0;
+  for(var b=0;b<11;b++){var e=0;for(var i=Math.floor(edges[b]*N/sr);i<Math.min(N/2,Math.ceil(edges[b+1]*N/sr));i++)e+=acc[i];E.push(e);if(b<10)tot+=e}
+  F.bands=E.map(function(e){return+(10*Math.log((e+1e-20)/(tot+1e-20))/Math.LN10).toFixed(1)})}
+ /* squelch tail: speaker = noisy burst at the very end; data socket = how fast the noise comes back */
+ var lvT=T.lv.slice(0,cut),hfT=T.hf.slice(0,cut),tail=0;
+ if(spk){for(var i=cut-1;i>=0&&tail<100;i--){if(hfT[i]-lvT[i]>-3&&lvT[i]>T.floor+6)tail++;else break}F.tail=tail*5}
+ else{var hA=T.hf,ql=med(hA.slice(20,cut)),drp=T.ref-ql,Lq=cut-1;while(Lq>0&&hA[Lq]>ql+0.1*drp)Lq--;var Lb=Lq;while(Lb<hA.length&&hA[Lb]<T.ref-4)Lb++;F.tail=Math.min(500,(Lb-Lq)*5)}
+ /* key-up audio for playback: 1.2 s from just before key-up, 8 kHz u-law */
+ var snd=xmMulaw(x,t0-50*ms,1.2);
+ xmFile(F,snd)}
+function xmMulaw(x,from,secs){var sr=XM.sr,step=sr/8000,n=Math.floor(8000*secs),out=new Uint8Array(n),s="";from=Math.max(0,from);
+ for(var i=0;i<n;i++){var a=from+Math.floor(i*step),b=from+Math.floor((i+1)*step),v=0,c=0;for(var j=a;j<b&&j<x.length;j++){v+=x[j];c++}v=c?v/c:0;
+  var sg=v<0?0x80:0,m=Math.min(1,Math.abs(v)),e=Math.round(Math.log(1+255*m)/Math.log(256)*127);out[i]=~(sg|e)&0xff}
+ for(var i=0;i<out.length;i+=8192)s+=String.fromCharCode.apply(null,out.subarray(i,i+8192));return btoa(s)}
+function xmPlayB64(b){try{var s=atob(b),AC=window.AudioContext||window.webkitAudioContext,ctx=XM.play||(XM.play=new AC()),buf=ctx.createBuffer(1,s.length,8000),d=buf.getChannelData(0);
+ for(var i=0;i<s.length;i++){var u=~s.charCodeAt(i)&0xff,sg=u&0x80,e=(u&0x7f)/127,v=(Math.pow(256,e)-1)/255;d[i]=sg?-v:v}
+ var n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);ctx.resume&&ctx.resume();n.start()}catch(e){}}
+/* ---- compare with known radios ---- */
+function xmDist(a,b){if(!a||!b)return 99;var P=[],W=[];function add(p,w){P.push(p);W.push(w)}
+ if(a.ctcss&&b.ctcss)add(Math.min(5,Math.abs(a.ctcss-b.ctcss)/0.3),2);else if(!!a.ctcss!=!!b.ctcss)add(3,2);
+ add(Math.abs((a.rise||0)-(b.rise||0))/8,1.5);add(Math.abs((a.tail||0)-(b.tail||0))/40,1);add(Math.abs((a.click||0)-(b.click||0))/4,1);
+ add(Math.abs((a.level||0)-(b.level||0))/4,0.5);if(a.hum>-90&&b.hum>-90)add(Math.abs(a.hum-b.hum)/6,0.7);
+ if(a.bands&&b.bands){var s=0;for(var i=0;i<Math.min(a.bands.length,b.bands.length);i++)s+=Math.pow(a.bands[i]-b.bands[i],2);add(Math.sqrt(s/a.bands.length)/3,1)}
+ if(a.mode!=b.mode)return 99;var t=0,w=0;for(var i=0;i<P.length;i++){t+=W[i]*P[i]*P[i];w+=W[i]}return Math.sqrt(t/w)}
+function xmSim(d){return Math.round(100*Math.exp(-d*d/2))}
+function xmMean(m,F,n){var k=Math.min(n,20),o=JSON.parse(JSON.stringify(m||F));["rise","tail","click","level","hum","peak","quiet","dur"].forEach(function(p){if(isFinite(F[p])&&isFinite(o[p]))o[p]=+((o[p]*k+F[p])/(k+1)).toFixed(2)});
+ if(F.ctcss&&o.ctcss)o.ctcss=+((o.ctcss*k+F.ctcss)/(k+1)).toFixed(2);else if(F.ctcss&&!o.ctcss)o.ctcss=F.ctcss;
+ if(F.bands&&o.bands)o.bands=o.bands.map(function(v,i){return+((v*k+(F.bands[i]||v))/(k+1)).toFixed(1)});return o}
+/* ---- save (all admins see it) ---- */
+function xmFile(F,snd){var best=null,bd=99;XM.radios.forEach(function(r){var d=xmDist(F,r.F);if(d<bd){bd=d;best=r}});
+ var lim=XM.strict/10,me=pfS(QZ.call||"",12)||"?",now=new Date().toISOString(),rid,rad,newR=false;
+ if(best&&bd<=lim){rad=best;rid=best.id;rad.F=xmMean(best.F,F,best.n);rad.n++;rad.last=now}
+ else{newR=true;rid="r"+Date.now().toString(36);rad={id:rid,label:"Radio "+(XM.radios.length+1),F:F,n:1,first:now,last:now};XM.radios.push(rad)}
+ var lid=FB.rid(),entry={id:lid,radio:rid,F:F,d:bd<90?+bd.toFixed(2):99,at:now,by:me,mode:XM.mode,snd:snd};XM.log.unshift(entry);XM.log=XM.log.slice(0,50);
+ XM.lastRes={F:F,rad:rad,newR:newR,d:bd,best:best,id:lid};xmRenderLast();xmRender();
+ FB.token(function(t){if(!t){$("xmState").textContent="Not saved – no connection.";return}
+  var rf={label:pfS(rad.label,40),f:JSON.stringify(rad.F).slice(0,3000),n:String(rad.n),first:rad.first||now,last:now,by:me},rw={update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc(rf)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]};
+  if(!newR)rw.updateMask={fieldPaths:["f","n","last","by"]};   /* keep a name another admin has given it */
+  fbCommit([rw,
+   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,3000),d:String(entry.d),mode:XM.mode,snd:snd,by:me})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
+   function(ok,st){if(!ok)$("xmState").textContent="Couldn't save ("+(st==403?"admins only":"error "+st)+")."})})}
+function xmFeat(F){var a=[];a.push(F.dur+" s");if(F.ctcss)a.push("CTCSS "+F.ctcss+" Hz"+(function(){var n=CTCSS.reduce(function(p,q){return Math.abs(q-F.ctcss)<Math.abs(p-F.ctcss)?q:p});var o=F.ctcss-n;return" ("+n+(Math.abs(o)>=0.05?(o>0?" +":" ")+o.toFixed(2):"")+")"})());else a.push("no CTCSS");
+ a.push("key-up "+F.rise+" ms");a.push("click "+(F.click>0?"+":"")+F.click+" dB");a.push("tail "+F.tail+" ms");a.push("level "+F.level+" dB");if(F.hum>-90)a.push("hum "+F.hum+" dB");return a.join(" · ")}
+function xmRenderLast(){var R=XM.lastRes;if(!R)return;var h='<div class="info"><b>'+(R.newR?"🆕 New radio – saved as "+esc(R.rad.label):"Looks like "+esc(R.rad.label)+" ("+xmSim(R.d)+"% match)")+'</b><div class="small" style="margin-top:4px">'+esc(xmFeat(R.F))+'</div>';
+ if(!R.newR&&R.best)h+='<div class="small mut">Next closest: '+XM.radios.filter(function(r){return r.id!=R.rad.id}).map(function(r){return{r:r,d:xmDist(R.F,r.F)}}).sort(function(a,b){return a.d-b.d}).slice(0,2).map(function(o){return esc(o.r.label)+" "+xmSim(o.d)+"%"}).join(", ")+'</div>';
+ else if(R.best)h+='<div class="small mut">Closest was '+esc(R.best.label)+' ('+xmSim(R.d)+'%)</div>';
+ $("xmLast").innerHTML=h+'</div>'}
+/* ---- lists ---- */
+function xmLoad(force){if(!FB.admin||XM.busy||(!force&&Date.now()-XM.loadT<30000))return;XM.busy=true;XM.loadT=Date.now();
+ FB.token(function(t){if(!t){XM.busy=false;return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
+  FB.json(FB.base+"/xmitradios?pageSize=300&key="+FB.key,H,function(ok,j){var R=ok?((j&&j.documents)||[]).map(FB.dec):null;
+   FB.json(FB.base+"/xmitlog?orderBy=at%20desc&pageSize=50&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=by&mask.fieldPaths=mode&key="+FB.key,H,function(ok2,j2){XM.busy=false;
+    if(R)XM.radios=R.map(function(r){var F=null;try{F=JSON.parse(r.f)}catch(e){}return{id:r.id,label:r.label||r.id,F:F,n:+r.n||0,first:r.first,last:r.last,by:r.by}});
+    if(ok2)XM.log=((j2&&j2.documents)||[]).map(FB.dec).map(function(e){var F=null;try{F=JSON.parse(e.f)}catch(x){}return{id:e.id,radio:e.radio,F:F,d:+e.d,at:e.at,by:e.by,mode:e.mode}});
+    if(!R&&!ok2)$("xmState").textContent=XM.on?$("xmState").textContent:"Couldn't load the saved radios (admins only).";xmRender()})})})}
+function xmAgo(t){var s=(Date.now()-new Date(t))/1000;return s<90?"just now":s<5400?Math.round(s/60)+" min ago":s<129600?Math.round(s/3600)+" h ago":Math.round(s/86400)+" days ago"}
+function xmRender(){var R=XM.radios.slice().sort(function(a,b){return String(b.last).localeCompare(String(a.last))});$("xmRadN").textContent=R.length?"("+R.length+")":"";
+ $("xmRadios").innerHTML=R.length?R.map(function(r){return'<div class="xmRow"><div><b>'+esc(r.label)+'</b> <span class="mut">'+r.n+'× · last '+xmAgo(r.last)+'</span><div class="mut">'+(r.F?esc(xmFeat(r.F).replace(/^[^·]*· /,"")):"")+'</div></div>'
+  +'<div class="xmBtns"><button class="btn sm alt" data-xren="'+esc(r.id)+'">✎ Name</button><button class="btn sm alt" data-xdelr="'+esc(r.id)+'">✕</button></div></div>'}).join(""):'<div class="mut">None yet – start listening and key up a radio.</div>';
+ var lab={};XM.radios.forEach(function(r){lab[r.id]=r.label});var opts=XM.radios.map(function(r){return'<option value="'+esc(r.id)+'">'+esc(r.label)+'</option>'}).join("");
+ $("xmLog").innerHTML=XM.log.length?XM.log.map(function(e){return'<div class="xmRow"><div><b>'+new Date(e.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})+'</b> '+new Date(e.at).toLocaleDateString()+' <span class="mut">by '+esc(e.by||"")+(e.d<=XM.strict/10?' · match '+xmSim(e.d)+'%':' · new radio')+'</span><div class="mut">'+(e.F?esc(xmFeat(e.F)):"")+'</div>'
+  +'<select data-xre="'+esc(e.id)+'">'+opts.replace('value="'+esc(e.radio)+'"','value="'+esc(e.radio)+'" selected')+(lab[e.radio]?'':'<option selected>(deleted radio)</option>')+'</select></div>'
+  +'<div class="xmBtns"><button class="btn sm alt" data-xplay="'+esc(e.id)+'">▶ Key-up</button><button class="btn sm alt" data-xdell="'+esc(e.id)+'">✕</button></div></div>'}).join(""):'<div class="mut">Nothing logged yet.</div>'}
+$("xmRadios").onclick=function(e){var b=e.target.closest("button");if(!b)return;
+ if(b.dataset.xren){var r=XM.radios.filter(function(x){return x.id==b.dataset.xren})[0];if(!r)return;var row=b.closest(".xmRow");
+  row.innerHTML='<input value="'+esc(r.label)+'" maxlength="40" style="flex:1"> <button class="btn sm">Save</button>';var inp=row.querySelector("input");inp.focus();
+  row.querySelector("button").onclick=function(){var v=inp.value.trim().slice(0,40)||r.label;r.label=v;xmRender();
+   FB.token(function(t){fbCommit([{update:{name:fbDoc("xmitradios/"+r.id),fields:FB.enc({label:v})},updateMask:{fieldPaths:["label"]}}],function(){})})}}
+ if(b.dataset.xdelr){var id=b.dataset.xdelr;if(b.textContent!="Delete?"){b.textContent="Delete?";return}XM.radios=XM.radios.filter(function(x){return x.id!=id});xmRender();FB.del("xmitradios",id,function(){})}};
+$("xmLog").onclick=function(e){var b=e.target.closest("button");if(!b)return;
+ if(b.dataset.xplay){var L=XM.log.filter(function(x){return x.id==b.dataset.xplay})[0];if(L&&L.snd)return xmPlayB64(L.snd);b.disabled=true;
+  FB.token(function(t){FB.json(FB.base+"/xmitlog/"+b.dataset.xplay+"?mask.fieldPaths=snd&key="+FB.key,{headers:{Authorization:"Bearer "+t}},function(ok,j){b.disabled=false;var s=ok&&j&&j.fields&&j.fields.snd&&j.fields.snd.stringValue;if(s){if(L)L.snd=s;xmPlayB64(s)}})})}
+ if(b.dataset.xdell){var id=b.dataset.xdell;if(b.textContent!="Delete?"){b.textContent="Delete?";return}XM.log=XM.log.filter(function(x){return x.id!=id});xmRender();FB.del("xmitlog",id,function(){})}};
+$("xmLog").onchange=function(e){var s=e.target;if(!s.dataset.xre)return;var L=XM.log.filter(function(x){return x.id==s.dataset.xre})[0];if(!L)return;L.radio=s.value;
+ FB.token(function(t){fbCommit([{update:{name:fbDoc("xmitlog/"+L.id),fields:FB.enc({radio:s.value})},updateMask:{fieldPaths:["radio"]}}],function(){})})};
+/* ---- live meters (only drawn while the tab is on screen) ---- */
+function xmUi(){if(curTab=="xmit"&&!document.hidden){var spk=XM.mode=="spk",lv=XM.on?XM.lv:-99,hf=XM.on?XM.hf:-99,p=function(v){return Math.max(0,Math.min(100,(v+90)/90*100))};
+  $("xmLv").style.width=p(lv)+"%";$("xmHf").style.width=p(hf)+"%";$("xmLvT").textContent=XM.on?lv.toFixed(0)+" dB":"";$("xmHfT").textContent=XM.on?hf.toFixed(0)+" dB":"";
+  var th=spk?(XM.floor!=null?XM.floor+XM.sens:null):null;$("xmTh").style.left=th!=null?p(th)+"%":"-10px";
+  if(XM.on){var tx=XM.st=="tx";$("xmState").innerHTML=tx?'<b style="color:#ef4444">● Transmission</b> '+((Date.now()-XM.tx.t)/1000).toFixed(1)+' s':(XM.learn?'Learning the background level… ':'Listening – idle. ')+(spk?(XM.floor!=null?"Background "+XM.floor.toFixed(0)+" dB, triggers at "+(XM.floor+XM.sens).toFixed(0)+" dB.":""):(XM.ref!=null?"Noise "+XM.ref.toFixed(0)+" dB, triggers when it drops below "+(XM.ref-XM.sens*0.7).toFixed(0)+" dB.":""))}}
+ if(XM.on)requestAnimationFrame(xmUi)}
+var _showTab337=showTab;showTab=function(t){if(t=="xmit"&&!FB.admin)t="act";_showTab337(t);if(t=="xmit"){xmDevices();xmLoad(true);xmRender();xmRenderLast();if(XM.on)xmUi()}};
+setInterval(function(){if(curTab=="xmit"&&!document.hidden)xmLoad(false)},30000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&XM.on)xmUi()});
+xmShowTab();
 </script>
 </body></html>
