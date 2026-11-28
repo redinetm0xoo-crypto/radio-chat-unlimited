@@ -165,12 +165,16 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 #hdMapBox .apz button{width:38px;height:38px;border-radius:8px;border:1px solid #999;background:#fff;color:#111;font-size:20px;font-weight:700}
 #hdMapBox .attr{position:absolute;right:0;bottom:0;background:rgba(255,255,255,.85);color:#333;font-size:10px;padding:1px 5px}
 #hdMapBox .hdempty{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(255,255,255,.9);color:#111;font-size:13px;padding:4px 10px;border-radius:8px}
+#apMeChip{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700;color:inherit;line-height:1.4}
+#apMeChip[hidden]{display:none}#apMeChip .d{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}#apMeChip.off .d{background:#6b7280;box-shadow:none}
+#apMeChip .t{font-weight:600;opacity:.8}#apMeChip svg{width:14px;height:14px}
 </style></head>
 <body>
 <header>
  <img src="icon.png" alt="">
  <div><h1>Radio Chat Unlimited</h1><a href="https://www.qrz.com/db/M0XOO" style="text-decoration:none"><small>M0XOO</small></a><button id="meBtn" hidden>You: <b id="meCall"></b><span id="meAdm" hidden style="background:#f59e0b;color:#111;border-radius:6px;padding:0 5px;margin-left:6px;font-size:11px;font-weight:800;vertical-align:middle">ADMIN</span></button></div>
  <div id="hdR" style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+ <button id="apMeChip" hidden title="Your APRS status – tap for the APRS tab"></button>
  <button id="distBtn" title="Distance from Redditch centre">
   <svg viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="#f5a524"/></svg>
   <span id="dist">…</span>
@@ -749,7 +753,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div class="mut small" style="margin-top:6px">Default order: new (not yet decided) first, then accepted, then needs more work / rejected, then implemented. "Last touched" = most recently sent, edited or decided first.</div>
  </div>
  <div class="card" id="sgAdm" hidden>
-  <h2>All suggestions <span class="mut small">(admins only)</span></h2>
+  <h2>Feature suggestions</h2>
   <div class="chips" id="sgF"><button data-f="" class="on">All</button><button data-f="new">New</button><button data-f="accepted">Accepted</button><button data-f="rejected">Rejected</button><button data-f="needswork">Needs more work</button><button data-f="implemented">Implemented</button></div>
   <div id="sgCount" class="small" style="margin-top:8px"></div>
   <div id="sgList" style="margin-top:6px"></div>
@@ -757,7 +761,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  </div>
 </section>
 
-<footer>Built by <a href="https://www.qrz.com/db/M0PTN">M0PTN</a> &nbsp;|&nbsp; <button id="verBtn"></button> &nbsp;|&nbsp; <button id="sugBtn">Suggest a feature</button> &nbsp;|&nbsp; <button id="revBtn">Review suggestions</button></footer>
+<footer>Built by <a href="https://www.qrz.com/db/M0PTN">M0PTN</a> &nbsp;|&nbsp; <button id="verBtn"></button> &nbsp;|&nbsp; <button id="sugBtn">Suggest a feature</button> <span id="revWrap" hidden>&nbsp;|&nbsp; <button id="revBtn">Review suggestions</button></span></footer>
 </main>
 
 <script>
@@ -3035,5 +3039,31 @@ var _hdRender332b=hdRender;hdRender=function(){_hdRender332b();var R=document.qu
  var t=hdDistTxt(e);d.textContent=(e.rst?"RST "+e.rst+(t?" · ":""):"")+t+(t&&hdPos(e).src=="aprs"?" (APRS)":"")})};
 
 hdRender();   /* re-draw the list once so the ~ on town-based distances shows straight away */
+
+/* ===== v3.34 (M0PTN): Review suggestions = admins only, and it opens straight on the filtered list (All / New / Accepted…)
+   instead of the old sorted list (Default order / Last touched / Newest sent) ===== */
+verMode=function(m){$("verCard").hidden=m!="ver";$("sugCard").hidden=m!="sug";$("sgRev").hidden=true;var a=m=="rev"&&FB.admin;$("sgAdm").hidden=!a;if(a){$("sgCount").textContent="Loading…";sgLoad()}};
+function revBtnShow(){var w=$("revWrap");if(w)w.hidden=!FB.admin}
+var _meShow334=meShow;meShow=function(){var r=_meShow334.apply(this,arguments);revBtnShow();return r};
+setInterval(revBtnShow,5000);revBtnShow();
+
+/* ===== v3.34 (M0PTN): Activity – your own APRS status. A small banner above "Nearby on APRS": green dot + "You're showing on APRS"
+   with the time aprs.fi last heard you (grey if not heard for 12 hours). Uses the APRS positions the app already has – no extra reads. ===== */
+function apMeBanner(){var myB=QZ.call?baseCall(QZ.call):"",p=myB&&AP.pos&&AP.pos[myB];if(!p||!p.t)return"";
+ var age=Date.now()/1000-p.t,on=age<12*3600,ago=age<3600?Math.max(1,Math.round(age/60))+" min ago":age<86400?Math.round(age/3600)+" h ago":Math.round(age/86400)+" days ago",
+  tm=new Date(p.t*1000),tt=(tm.toDateString()==new Date().toDateString()?"":tm.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" ")+tm.toTimeString().slice(0,5);
+ return'<div class="post apme" style="display:flex;align-items:center;gap:10px;margin-top:10px"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:'+(on?"#22c55e":"#6b7280")+(on?";box-shadow:0 0 0 4px rgba(34,197,94,.25)":"")+'"></span>'+
+  '<div style="flex:1"><b>'+(on?"You're showing as active on APRS":"You're not showing on APRS right now")+'</b> <span class="mut small">as '+esc(p.n||myB)+'</span><div class="mut small">Last heard by aprs.fi '+tt+' ('+ago+')</div></div>'+
+  '<a class="mut small" href="https://aprs.fi/#!call=a%2F'+encodeURIComponent(p.n||myB)+'" target="_blank" rel="noopener">aprs.fi ↗</a></div>'}
+var _acRender334=acRender;acRender=function(){var r=_acRender334.apply(this,arguments);try{var el=$("apNear"),o=el.querySelector(".apme");if(o)o.remove();var h=apMeBanner();if(h)el.insertAdjacentHTML("afterbegin",h)}catch(e){}return r};
+
+/* ===== v3.34 (M0PTN): top right, above the distance – APRS symbol, green dot and the time aprs.fi last heard you (grey after 12 h) ===== */
+function apMeChip(){var el=$("apMeChip");if(!el)return;var myB=QZ.call?baseCall(QZ.call):"",p=myB&&AP.pos&&AP.pos[myB];if(!p||!p.t){el.hidden=true;return}
+ var age=Date.now()/1000-p.t,on=age<12*3600,tm=new Date(p.t*1000),tt=(tm.toDateString()==new Date().toDateString()?"":tm.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" ")+tm.toTimeString().slice(0,5);
+ if(!on){el.hidden=true;return}el.hidden=false;el.className="";el.title="Active on APRS as "+(p.n||myB)+" – last heard "+tt+". Tap for the APRS tab.";
+ el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2.2" stroke-linecap="round"><path d="M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg>APRS<span class="d"></span><span class="t">'+tt+'</span>'}
+$("apMeChip").onclick=function(){showTab("aprs")};
+var _acRender334b=acRender;acRender=function(){var r=_acRender334b.apply(this,arguments);try{apMeChip()}catch(e){}return r};
+setInterval(function(){try{apMeChip()}catch(e){}},30000);setTimeout(apMeChip,4000);
 </script>
 </body></html>
