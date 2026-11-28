@@ -201,11 +201,19 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 .xmHist{margin:0 0 8px 12px;padding-left:8px;border-left:2px solid rgba(245,165,36,.5)}
 .xmNote{margin-top:3px;color:#fde68a;white-space:pre-wrap}
 .xmNoteEd{margin-top:6px}.xmNoteEd textarea{width:100%;box-sizing:border-box;margin-bottom:4px}
+
+/* v3.39 Admin sub-tabs + header EMERGENCY button */
+.subTabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:2px 0}
+.subTabs::-webkit-scrollbar{display:none}
+.subTabs button{flex:0 0 auto;background:#14213a;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+.subTabs button.on{background:var(--acc);border-color:var(--acc);color:#111}
+#emHdr{margin-left:8px;background:#dc2626;color:#fff;border:0;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;letter-spacing:.5px;vertical-align:middle;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+#emHdr.on{box-shadow:0 0 0 2px #fff}
 </style></head>
 <body>
 <header>
  <img src="icon.png" alt="">
- <div><h1>Radio Chat Unlimited</h1><a href="https://www.qrz.com/db/M0XOO" style="text-decoration:none"><small>M0XOO</small></a><button id="meBtn" hidden>You: <b id="meCall"></b><span id="meAdm" hidden style="background:#f59e0b;color:#111;border-radius:6px;padding:0 5px;margin-left:6px;font-size:11px;font-weight:800;vertical-align:middle">ADMIN</span></button></div>
+ <div><h1>Radio Chat Unlimited</h1><a href="https://www.qrz.com/db/M0XOO" style="text-decoration:none"><small>M0XOO</small></a><button id="emHdr" title="Redditch Emergency frequencies">EMERGENCY</button><button id="meBtn" hidden>You: <b id="meCall"></b><span id="meAdm" hidden style="background:#f59e0b;color:#111;border-radius:6px;padding:0 5px;margin-left:6px;font-size:11px;font-weight:800;vertical-align:middle">ADMIN</span></button></div>
  <div id="hdR" style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px">
  <button id="apMeChip" hidden title="Your APRS status – tap for the APRS tab"></button>
  <button id="distBtn" title="Distance from Redditch centre">
@@ -218,7 +226,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 </header>
 <div id="updBanner" hidden><b id="updTitle"></b><div class="btns"><button class="btn sm alt" id="updNotes">What's new</button><a class="btn sm" id="updGo">Update</a><button class="btn sm alt" id="updLater">Later</button></div><div id="updBody" class="small mut" hidden style="white-space:pre-wrap;margin-top:8px"></div></div>
 <nav id="tabs">
-<button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg">Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="los">LOS</button><button data-t="xmit" hidden>XMIT ID</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
+<button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg" hidden>Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="los">LOS</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
 </nav>
 <div id="acBar" hidden><span id="acBarTx"></span><button class="btn sm" id="acBarYes">Yes, show me</button><button class="btn sm alt" id="acBarNo">Not now</button></div>
 <div id="admModal" hidden><div class="card">
@@ -424,7 +432,30 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 </section>
 
 <section id="adm" hidden>
- <div class="card" id="bcCard">
+ <div id="admSubs" class="subTabs"><button data-s="xmit">📻 XMIT ID</button><button data-s="msg">📢 Message everyone</button><button data-s="use">📊 Usage</button><button data-s="db">🗄️ Database allowance</button><button data-s="users">👥 Users</button></div>
+<div id="xmit" data-sub="xmit" hidden>
+ <div class="card">
+  <h2 style="margin:0 0 4px">📻 XMIT ID <span class="mut small">(admins only – for debugging)</span></h2>
+  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail, audio shape, hum) and groups them into radios. Everything is saved for all admins. Experimental – a guide, not proof.</div>
+  <div class="xmGrid">
+   <label class="small">Audio input <select id="xmDev"><option value="">Default input</option></select></label>
+   <label class="small">What's connected <select id="xmMode"><option value="spk">Speaker / line out (squelched audio)</option><option value="disc">Data socket / discriminator (squelch open, raw)</option></select></label>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+   <button class="btn" id="xmGo">▶ Start listening</button>
+   <label class="small">Trigger <input id="xmSens" type="range" min="6" max="30" value="15" style="vertical-align:middle;width:110px"> <span id="xmSensV">15 dB</span></label>
+   <label class="small">Match <input id="xmStrict" type="range" min="5" max="30" value="12" style="vertical-align:middle;width:90px"> <span id="xmStrictV">normal</span></label>
+  </div>
+  <div class="xmMeters"><div class="small">Level <span id="xmLvT" class="mut"></span></div><div class="xmBar"><i id="xmLv"></i><b id="xmTh"></b></div>
+   <div class="small">Noise (high-frequency) <span id="xmHfT" class="mut"></span></div><div class="xmBar"><i id="xmHf" style="background:#38bdf8"></i></div></div>
+  <div id="xmState" class="small" style="margin-top:6px">Stopped.</div>
+  <div id="xmLast" style="margin-top:8px"></div>
+  <div class="mut small" style="margin-top:6px">Tips: turn off any "audio enhancements" for the input in Windows; on a speaker feed set the volume once and leave it; with the data socket, open the squelch fully.</div>
+ </div>
+ <div class="card"><h3 style="margin:0 0 6px">Radios <span class="mut small" id="xmRadN"></span></h3><div id="xmRadios" class="small"></div></div>
+ <div class="card"><h3 style="margin:0 0 6px">Transmissions <span class="mut small">(newest 50)</span></h3><div id="xmLog" class="small"></div></div>
+</div>
+ <div class="card" id="bcCard" data-sub="msg">
   <h2>📢 Message everyone</h2>
   <div class="mut small">Goes to every app user: a banner at the top of the app, and a phone notification (Android app, within about 15 minutes) for anyone who has Notifications on. Up to 300 characters.</div>
   <textarea id="bcText" maxlength="300" rows="3" placeholder="e.g. GB3XO off air tonight 7–9 pm for maintenance" style="width:100%;margin-top:8px;background:#0b1424;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;font-family:inherit"></textarea>
@@ -432,16 +463,16 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div id="bcMsg" class="small" style="margin-top:6px"></div>
   <div id="bcList" style="margin-top:8px"></div>
  </div>
- <div class="card" id="stCard">
+ <div class="card" id="stCard" data-sub="use">
   <h2>📊 Usage</h2>
   <div id="usStats" class="mut small">Loading…</div>
  </div>
- <div class="card" id="fuCard">
+ <div class="card" id="fuCard" data-sub="db">
   <h2>🗄️ Database allowance &amp; cost</h2>
   <div id="fuBody" class="mut small">Open this tab to load.</div>
   <div class="btns" style="margin-top:8px"><button class="btn sm alt" id="fuRefresh">Refresh</button><a class="btn sm alt" id="fuBill" href="https://console.cloud.google.com/billing/linkedaccount?project=radio-chat-unlimited-m0xoo" target="_blank" rel="noopener">Real bill (Google Cloud) ↗</a></div>
  </div>
- <div class="card">
+ <div class="card" data-sub="users">
   <h2>Admins</h2>
   <div id="adAdmins" style="font-weight:800;font-size:17px;color:#f5a524;margin-bottom:12px"></div>
   <h2>App users</h2>
@@ -449,7 +480,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div class="row" style="margin-top:8px"><input id="adSearch" placeholder="Search callsign or name"><button class="btn sm" id="adRef" style="flex:none">Refresh</button></div>
   <div id="adCount" class="small" style="margin-top:8px"></div>
  </div>
- <div class="card" style="padding:4px 10px"><div id="adList"></div></div>
+ <div class="card" data-sub="users" style="padding:4px 10px"><div id="adList"></div></div>
 </section>
 
 <section id="emerg" hidden>
@@ -746,28 +777,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div class="small" style="margin-top:6px">Second opinion: <a href="https://myz06vette.github.io/rf-los" target="_blank" rel="noopener">Mike's RF Line of Sight (N4MXB) ↗</a></div>
  </div>
 </section>
-<section id="xmit" hidden>
- <div class="card">
-  <h2 style="margin:0 0 4px">📻 XMIT ID <span class="mut small">(admins only – for debugging)</span></h2>
-  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail, audio shape, hum) and groups them into radios. Everything is saved for all admins. Experimental – a guide, not proof.</div>
-  <div class="xmGrid">
-   <label class="small">Audio input <select id="xmDev"><option value="">Default input</option></select></label>
-   <label class="small">What's connected <select id="xmMode"><option value="spk">Speaker / line out (squelched audio)</option><option value="disc">Data socket / discriminator (squelch open, raw)</option></select></label>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
-   <button class="btn" id="xmGo">▶ Start listening</button>
-   <label class="small">Trigger <input id="xmSens" type="range" min="6" max="30" value="15" style="vertical-align:middle;width:110px"> <span id="xmSensV">15 dB</span></label>
-   <label class="small">Match <input id="xmStrict" type="range" min="5" max="30" value="12" style="vertical-align:middle;width:90px"> <span id="xmStrictV">normal</span></label>
-  </div>
-  <div class="xmMeters"><div class="small">Level <span id="xmLvT" class="mut"></span></div><div class="xmBar"><i id="xmLv"></i><b id="xmTh"></b></div>
-   <div class="small">Noise (high-frequency) <span id="xmHfT" class="mut"></span></div><div class="xmBar"><i id="xmHf" style="background:#38bdf8"></i></div></div>
-  <div id="xmState" class="small" style="margin-top:6px">Stopped.</div>
-  <div id="xmLast" style="margin-top:8px"></div>
-  <div class="mut small" style="margin-top:6px">Tips: turn off any "audio enhancements" for the input in Windows; on a speaker feed set the volume once and leave it; with the data socket, open the squelch fully.</div>
- </div>
- <div class="card"><h3 style="margin:0 0 6px">Radios <span class="mut small" id="xmRadN"></span></h3><div id="xmRadios" class="small"></div></div>
- <div class="card"><h3 style="margin:0 0 6px">Transmissions <span class="mut small">(newest 50)</span></h3><div id="xmLog" class="small"></div></div>
-</section>
+
 
 
 
@@ -3460,7 +3470,7 @@ if(curTab=="los")setTimeout(function(){losShowInputs();losMap();losRun()},300);
 var XM={hist:{},on:false,ctx:null,src:null,proc:null,stream:null,sr:48000,mode:store("xm_mode")||"spk",sens:+(store("xm_sens")||15),strict:+(store("xm_strict")||12),
  fl:240,rem:null,pre:[],preN:0,floor:null,ref:null,st:"idle",tx:null,quiet:0,lv:-99,hf:-99,radios:[],log:[],loadT:0,busy:false,lastRes:null,play:null};
 function xmDb(v){return 20*Math.log(Math.max(v,1e-9))/Math.LN10}
-function xmShowTab(){var b=document.querySelector('#tabs [data-t="xmit"]');if(!b)return;b.hidden=!FB.admin;b.textContent="XMIT ID"+(XM.on?" ●":"");if(!FB.admin&&curTab=="xmit")showTab("act")}
+function xmShowTab(){var b=document.querySelector('#admSubs [data-s="xmit"]');if(b)b.textContent="📻 XMIT ID"+(XM.on?" ●":"")}
 setInterval(xmShowTab,5000);
 /* ---- audio in ---- */
 function xmDevices(){if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;navigator.mediaDevices.enumerateDevices().then(function(L){
@@ -3637,13 +3647,23 @@ $("xmLog").onchange=function(e){var s=e.target;if(!s.dataset.xre)return;var L=XM
  [old,s.value].forEach(function(k){if(XM.hist[k])XM.hist[k].open=false});xmRender();
  FB.token(function(t){fbCommit([{update:{name:fbDoc("xmitlog/"+L.id),fields:FB.enc({radio:s.value})},updateMask:{fieldPaths:["radio"]}}],function(){})})};
 /* ---- live meters (only drawn while the tab is on screen) ---- */
-function xmUi(){if(curTab=="xmit"&&!document.hidden){var spk=XM.mode=="spk",lv=XM.on?XM.lv:-99,hf=XM.on?XM.hf:-99,p=function(v){return Math.max(0,Math.min(100,(v+90)/90*100))};
+function xmUi(){if(xmVisible()&&!document.hidden){var spk=XM.mode=="spk",lv=XM.on?XM.lv:-99,hf=XM.on?XM.hf:-99,p=function(v){return Math.max(0,Math.min(100,(v+90)/90*100))};
   $("xmLv").style.width=p(lv)+"%";$("xmHf").style.width=p(hf)+"%";$("xmLvT").textContent=XM.on?lv.toFixed(0)+" dB":"";$("xmHfT").textContent=XM.on?hf.toFixed(0)+" dB":"";
   var th=spk?(XM.floor!=null?XM.floor+XM.sens:null):null;$("xmTh").style.left=th!=null?p(th)+"%":"-10px";
   if(XM.on){var tx=XM.st=="tx";$("xmState").innerHTML=tx?'<b style="color:#ef4444">● Transmission</b> '+((Date.now()-XM.tx.t)/1000).toFixed(1)+' s':(XM.learn?'Learning the background level… ':'Listening – idle. ')+(spk?(XM.floor!=null?"Background "+XM.floor.toFixed(0)+" dB, triggers at "+(XM.floor+XM.sens).toFixed(0)+" dB.":""):(XM.ref!=null?"Noise "+XM.ref.toFixed(0)+" dB, triggers when it drops below "+(XM.ref-XM.sens*0.7).toFixed(0)+" dB.":""))}}
  if(XM.on)requestAnimationFrame(xmUi)}
-var _showTab337=showTab;showTab=function(t){if(t=="xmit"&&!FB.admin)t="act";_showTab337(t);if(t=="xmit"){xmDevices();xmLoad(true);xmRender();xmRenderLast();if(XM.on)xmUi()}};
-setInterval(function(){if(curTab=="xmit"&&!document.hidden)xmLoad(false)},30000);
+/* v3.39 (Pete 28 Nov 23:19-23:22): Admin tab split into sub-tabs (XMIT ID, Message everyone, Usage, Database allowance,
+   Users + Admins); XMIT ID lives there now. Redditch Emergency opens from the red EMERGENCY button in the header. */
+var ADMSUB=store("adm_sub")||"xmit";
+function xmVisible(){return curTab=="adm"&&ADMSUB=="xmit"}
+function admSub(s){ADMSUB=s;store("adm_sub",s);var E=document.querySelectorAll("#adm [data-sub]");for(var i=0;i<E.length;i++)E[i].hidden=E[i].dataset.sub!=s;
+ var B=document.querySelectorAll("#admSubs button");for(var i=0;i<B.length;i++)B[i].className=B[i].dataset.s==s?"on":"";xmShowTab();
+ if(s=="xmit"){xmDevices();xmLoad(true);xmRender();xmRenderLast();if(XM.on)xmUi()}}
+$("admSubs").onclick=function(e){var b=e.target.closest("button");if(b&&b.dataset.s){admSub(b.dataset.s);window.scrollTo(0,0)}};
+var _showTab337=showTab;showTab=function(t){if(t=="xmit"){if(FB.admin){t="adm";ADMSUB="xmit"}else t="act"}_showTab337(t);if(t=="adm")admSub(ADMSUB);var h=$("emHdr");if(h)h.className=t=="emerg"?"on":""};
+$("emHdr").onclick=function(){showTab("emerg")};
+admSub(ADMSUB);if(curTab=="emerg")$("emHdr").className="on";
+setInterval(function(){if(xmVisible()&&!document.hidden)xmLoad(false)},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&XM.on)xmUi()});
 xmShowTab();
 </script>
