@@ -199,9 +199,13 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.34";
+var APP_VERSION = "3.35";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.35", date:"28 Nov 2026", items:[
+  "Your own frequencies now follow your callsign: scanner lists, emergency frequencies you've added, favourite repeaters and the Activity \"Recent\" buttons show on your phone, computer and any other device with the same callsign",
+  "Share a scanner list with everyone (👥 Share with everyone) – others see it under \"Shared by others\" and can add frequencies to it; only you can change or remove anything",
+  "Share an emergency frequency you've added (👥 next to it) – it shows in everyone's Emergency tab with your callsign"]},
  {v:"3.34", date:"28 Nov 2026", items:[
   "Your own APRS status: top right, above the distance, an APRS symbol with a green dot and the time aprs.fi last heard you – shown only if aprs.fi has heard you in the last 12 hours; tap it for the APRS tab",
   "Activity: a small banner above \"Nearby on APRS\" shows whether you're active on APRS, with your last APRS time",

@@ -433,7 +433,8 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div class="row" style="margin-top:8px"><select id="emM"><option>FM</option><option>USB</option><option>LSB</option><option>FM/USB</option><option>AM</option><option>CW</option><option>DMR</option><option>DV</option><option>Data</option></select><input id="emN" placeholder="Notes (tone, CC/TG/TS)"></div>
   <div class="btns"><button class="btn" id="emAdd">Add</button></div>
   <div id="emMsg" class="mut" style="margin-top:8px"></div>
-  <div class="mut small" style="margin-top:6px">The Redditch emergency frequencies are fixed. Frequencies you add yourself can be removed with ✕.</div>
+  <div class="pfSync mut small" style="margin-top:6px"></div>
+  <div class="mut small" style="margin-top:6px">The Redditch emergency frequencies are fixed. Frequencies you add yourself can be removed with ✕, and shared with everyone with 👥.</div>
  </div>
  <div class="card" style="border-color:#f5a524">
   <h2>🕖 Standard / emergency listening time</h2>
@@ -484,7 +485,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  </div>
  <div class="card">
   <select id="scSel"></select>
-  <div class="btns"><button class="btn sm" id="scNew">+ New list</button><label class="btn sm alt" style="display:inline-block;cursor:pointer">⬆ Upload CSV<input type="file" id="scUp" accept=".csv,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" hidden></label><button class="btn sm alt" id="scRen" hidden>Rename</button><button class="btn sm alt" id="scDel" hidden>Delete list</button><button class="btn sm alt" id="scCsv">⬇ Download as CSV</button></div>
+  <div class="btns"><button class="btn sm" id="scNew">+ New list</button><label class="btn sm alt" style="display:inline-block;cursor:pointer">⬆ Upload CSV<input type="file" id="scUp" accept=".csv,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" hidden></label><button class="btn sm alt" id="scRen" hidden>Rename</button><button class="btn sm alt" id="scDel" hidden>Delete list</button><button class="btn sm alt" id="scShare" hidden>👥 Share with everyone</button><button class="btn sm alt" id="scAdmDel" hidden>Delete shared list (admin)</button><button class="btn sm alt" id="scCsv">⬇ Download as CSV</button></div>
   <details class="small" style="margin-top:6px"><summary>CSV format for uploading a list</summary>
    <div style="margin-top:4px">First row = column names, then one frequency per row. Either:<br><code>MHz,Name,Mode,Notes</code><br>e.g. <code>145.500,2m calling,FM,</code><br>or for satellites / repeaters:<br><code>Uplink Freq (MHz),Downlink Freq (MHz),Name,Mode,Tone,Notes</code><br>(the downlink is what you listen on; uplink and tone go into the notes). "Download as CSV" gives the first layout. Up to 1,000 rows.</div></details>
   <div id="scNote"></div>
@@ -497,6 +498,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
    <div class="btns"><button class="btn" id="scAddBtn">Add</button></div>
   </div>
   <div id="scMsg" class="mut small" style="margin-top:6px"></div>
+  <div class="pfSync mut small" style="margin-top:6px"></div>
  </div>
  <div class="warn">UK law: you may freely listen to amateur, CB and broadcast stations. Listening to other transmissions not intended for you (e.g. airband, marine, emergency services) without authority can be an offence under the Wireless Telegraphy Act 2006. Only transmit where you are licensed.</div>
 </section>
@@ -3065,5 +3067,178 @@ function apMeChip(){var el=$("apMeChip");if(!el)return;var myB=QZ.call?baseCall(
 $("apMeChip").onclick=function(){showTab("aprs")};
 var _acRender334b=acRender;acRender=function(){var r=_acRender334b.apply(this,arguments);try{apMeChip()}catch(e){}return r};
 setInterval(function(){try{apMeChip()}catch(e){}},30000);setTimeout(apMeChip,4000);
+
+/* ===== v3.35 (Pete 28 Nov 18:49): your own frequency lists follow your CALLSIGN to all your devices - prefs/<CALL>
+   (scanner lists, emergency frequencies you added, favourite repeaters, Activity "Recent" buttons). Callsign only, no PIN
+   (Pete's choice). 1 read when the app opens and when Scanner / Emergency / Repeaters / Activity is opened (at most once a
+   minute), 1 write a couple of seconds after you change a list. Each list carries the time it was last changed, so a
+   change made on another device replaces this one's copy; the very first sync on a device merges both copies. ===== */
+var _pfStore=store;
+var PF={map:{scan_custom:"scan",emerg2:"emerg",rpt_fav:"fav",ac_recent:"recent"},tk:{scan:"ts",emerg:"te",fav:"tf",recent:"tr"},F:["scan","emerg","fav","recent"],
+ T:loadJSON("pf_t",{}),seen:loadJSON("pf_seen",{}),dirty:loadJSON("pf_dirty",{}),forCall:_pfStore("pf_for")||"",applying:false,busy:false,last:0,timer:null};
+function pfCall(){try{return aslDocId()}catch(e){return""}}
+function pfState(){_pfStore("pf_t",JSON.stringify(PF.T));_pfStore("pf_seen",JSON.stringify(PF.seen));_pfStore("pf_dirty",JSON.stringify(PF.dirty));_pfStore("pf_for",PF.forCall)}
+function pfMsg(h){var e=document.querySelectorAll(".pfSync");for(var i=0;i<e.length;i++)e[i].innerHTML=h||""}
+function pfNoCall(){pfMsg('Set your callsign (tap "You" at the top) to keep your own frequencies on all your devices – for now they\'re only on this one.')}
+store=function(k,v){if(v===undefined||!PF.map[k]||PF.applying)return _pfStore(k,v);var old=_pfStore(k),r=_pfStore(k,v);
+ if(old!==v){var f=PF.map[k];PF.T[f]=Date.now();PF.dirty[f]=1;pfState();pfSchedule()}return r};
+function pfSchedule(){clearTimeout(PF.timer);PF.timer=setTimeout(pfPush,2000)}
+function pfVal(f){if(f=="scan")return SC;if(f=="emerg")return EM.filter(function(r){return r.own}).map(function(r){return{label:r.label||"",f:r.f,mode:r.mode||"",notes:r.notes||"",sh:r.sh?1:0}});
+ if(f=="fav")return rnFavs.slice();return ACR.slice()}
+function pfS(x,n){return String(x==null?"":x).slice(0,n)}
+function pfClean(f,v){if(!Array.isArray(v))return[];
+ if(f=="scan")return v.filter(function(l){return l&&l.id&&Array.isArray(l.rows)}).map(function(l){var o={id:pfS(l.id,40),name:pfS(l.name||"My list",60),rows:l.rows.filter(function(r){return r&&r.f}).slice(0,1000).map(function(r){return{f:pfS(r.f,12),n:pfS(r.n,60),m:pfS(r.m,12),x:pfS(r.x,200)}})};if(l.sh)o.sh=1;return o});
+ if(f=="emerg")return v.filter(function(r){return r&&r.f}).slice(0,200).map(function(r){return{label:pfS(r.label,60),f:pfS(r.f,12),mode:pfS(r.mode,12),notes:pfS(r.notes,200),sh:r.sh?1:0}});
+ if(f=="fav")return v.filter(function(x){return typeof x=="number"&&isFinite(x)}).slice(0,500);
+ return v.filter(function(r){return r&&r.f}).slice(0,8).map(function(r){return{f:pfS(r.f,20),m:pfS(r.m,12),l:pfS(r.l,30)}})}
+function pfKey(f,x){return f=="scan"?x.id:f=="emerg"?x.f+"|"+x.mode:f=="fav"?String(x):x.f+"|"+(x.m||"")}
+function pfUnion(f,remote,local){var out=JSON.parse(JSON.stringify(remote)),ks={};out.forEach(function(x){ks[pfKey(f,x)]=1});
+ if(f=="scan"){local.forEach(function(l){var r=out.filter(function(x){return x.id==l.id})[0];if(!r){out.push(l);return}
+   var rk={};r.rows.forEach(function(z){rk[z.f+"|"+z.n]=1});l.rows.forEach(function(z){if(!rk[z.f+"|"+z.n])r.rows.push(z)});if(l.sh)r.sh=1});return out}
+ local.forEach(function(x){if(!ks[pfKey(f,x)]){out.push(x);ks[pfKey(f,x)]=1}});return f=="recent"?out.slice(0,8):out}
+function pfApply(f,v){PF.applying=true;try{
+  if(f=="scan"){SC=v;scSave();var sel=$("scSel").value;scFill(scAll().some(function(l){return l.id==sel})?sel:"cb_uk")}
+  else if(f=="emerg"){EM=EM.filter(function(r){return!r.own}).concat(v.map(function(r){var o={label:r.label,f:r.f,mode:r.mode,notes:r.notes,own:1};if(r.sh)o.sh=1;return o}));emSave();emRender()}
+  else if(f=="fav"){rnFavs.length=0;v.forEach(function(x){rnFavs.push(x)});store("rpt_fav",JSON.stringify(rnFavs));if(curTab=="rep")rnRender(true)}
+  else{ACR=v;store("ac_recent",JSON.stringify(ACR));acRecentRender()}
+ }catch(e){}PF.applying=false}
+function pfOkMsg(){pfMsg("✓ Your own frequencies are saved to "+esc(pfCall())+" – they show on all your devices.")}
+function pfPull(force){var id=pfCall();if(!id){pfNoCall();return}
+ if(PF.busy)return;if(!force&&PF.forCall==id&&Date.now()-PF.last<60000)return;if(!force&&Date.now()-PF.last<15000)return;
+ PF.busy=true;PF.last=Date.now();
+ FB.json(FB.base+"/prefs/"+encodeURIComponent(id)+"?key="+FB.key,{cache:"no-store"},function(ok,j,st){PF.busy=false;
+  if(!ok&&st!=404){pfMsg('<span style="color:#f59e0b">Can\'t reach the database – using the copy on this device.</span>');return}
+  if(pfCall()!=id)return;
+  var R=ok&&j&&j.fields?FB.dec(j):{},first=PF.forCall!=id;
+  PF.F.forEach(function(f){var rv=null,rt=+R[PF.tk[f]]||0,loc=pfClean(f,pfVal(f));if(R[f]!==undefined){try{rv=pfClean(f,JSON.parse(R[f]))}catch(e){rv=null}}
+   if(first){if(rv){var m=pfUnion(f,rv,loc);if(JSON.stringify(m)!=JSON.stringify(loc))pfApply(f,m);
+      if(JSON.stringify(m)!=JSON.stringify(rv)){PF.dirty[f]=1;PF.T[f]=Date.now()}else delete PF.dirty[f]}
+    else if(loc.length){PF.dirty[f]=1;PF.T[f]=PF.T[f]||Date.now()}else delete PF.dirty[f];
+    PF.seen[f]=rt;return}
+   if(rv&&rt>(PF.seen[f]||0)){if(PF.dirty[f]){pfApply(f,pfUnion(f,rv,loc));PF.T[f]=Date.now()}else{pfApply(f,rv);PF.T[f]=rt}PF.seen[f]=rt}});
+  PF.forCall=id;pfState();if(Object.keys(PF.dirty).length)pfPush();else pfOkMsg()})}
+function pfPush(){clearTimeout(PF.timer);PF.timer=null;var id=pfCall();if(!id){pfNoCall();return}if(PF.forCall!=id){pfPull(true);return}
+ var fs=Object.keys(PF.dirty).filter(function(f){return PF.tk[f]});if(!fs.length)return;
+ var flds={by:pfS(QZ.call,12)},paths=["by"],snap={},big="";
+ fs.forEach(function(f){var v=JSON.stringify(pfClean(f,pfVal(f)));if(v.length>(f=="scan"?600000:20000)){big=f;return}
+  flds[f]=v;flds[PF.tk[f]]=String(PF.T[f]||Date.now());paths.push(f,PF.tk[f]);snap[f]=PF.T[f]});
+ if(big)pfMsg('<span style="color:#f59e0b">Your scanner lists are too big to sync (over 600 kB) – kept on this device.</span>');
+ if(paths.length==1)return;
+ FB.token(function(t){if(!t){pfMsg('<span style="color:#f59e0b">No connection – saved on this device, will sync next time.</span>');return}
+  fbCommit([{update:{name:fbDoc("prefs/"+id),fields:FB.enc(flds)},updateMask:{fieldPaths:paths},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){
+   if(ok){Object.keys(snap).forEach(function(f){PF.seen[f]=+flds[PF.tk[f]];if(PF.T[f]==snap[f])delete PF.dirty[f]});pfState();if(!big)pfOkMsg()}
+   else pfMsg('<span style="color:#f59e0b">Couldn\'t save to your callsign ('+(st==403?"not allowed":"error "+st)+') – kept on this device, will try again.</span>')})})}
+
+/* ===== v3.35 (Pete 28 Nov 18:51-18:52): share a scanner list or an emergency frequency with everyone (👥).
+   shared/<id> = what the owner shares (only the owner's callsign - the callsign registered on their device - can change
+   or remove it; admins can delete it). Anyone can ADD a frequency to someone's shared scanner list: sharedrows/<id>
+   (only the list's owner or an admin can remove those). Loaded when the Scanner or Emergency tab is opened (at most once
+   a minute). Not shared = never leaves your devices except your own callsign sync above. ===== */
+var SH=loadJSON("sh_cache",{lists:[],rows:[]});if(!SH||!Array.isArray(SH.lists))SH={lists:[],rows:[]};SH.t=0;SH.busy=false;
+function shSid(k,me,x){return(k+"_"+me+"_"+String(x).replace(/[^A-Za-z0-9.]/g,"_")).slice(0,120)}
+function shHash(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
+function shRowsOf(sid){return(SH.rows||[]).filter(function(r){return r.list==sid}).sort(function(a,b){return String(a.at)<String(b.at)?-1:1})}
+function shLoad(force){if(SH.busy||(!force&&Date.now()-SH.t<60000))return;SH.busy=true;SH.t=Date.now();
+ FB.json(FB.base+"/shared?pageSize=300&key="+FB.key,{cache:"no-store"},function(ok,j){if(!ok){SH.busy=false;return}
+  var L=((j&&j.documents)||[]).map(FB.dec);
+  FB.json(FB.base+"/sharedrows?pageSize=1000&key="+FB.key,{cache:"no-store"},function(ok2,j2){SH.busy=false;var R=ok2?((j2&&j2.documents)||[]).map(FB.dec):(SH.rows||[]);
+   SH.lists=L;SH.rows=R;_pfStore("sh_cache",JSON.stringify({lists:L,rows:R}));shRefresh()})})}
+function shRefresh(){try{scFill($("scSel").value)}catch(e){}try{emRender()}catch(e){}}
+function shWrite(sid,fields,cb,retry){var me=pfCall();if(!me)return cb(false,0);fields.owner=me;
+ FB.token(function(t){if(!t)return cb(false,0);
+  fbCommit([{update:{name:fbDoc("shared/"+sid),fields:FB.enc(fields)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){
+   if(!ok&&st==403&&!retry){try{FB.hello(true)}catch(e){}setTimeout(function(){shWrite(sid,fields,cb,true)},3000);return}cb(ok,st)})})}
+function shDelete(sid,cb){FB.del("shared",sid,function(ok){if(ok){shRowsOf(sid).forEach(function(r){FB.del("sharedrows",r.id,function(){})});
+  SH.lists=SH.lists.filter(function(l){return l.id!=sid});SH.rows=SH.rows.filter(function(r){return r.list!=sid})}cb&&cb(ok)})}
+/* push what I share whenever my lists change (from any of my devices' edits on this one; not when a sync is being applied) */
+var SHB={busy:false,again:false};
+function shSyncMine(){var me=pfCall();if(!me)return;if(SHB.busy){SHB.again=true;return}
+ var done=loadJSON("sh_mine",{}),want={},todo=[];
+ SC.forEach(function(l){if(!l.sh)return;var sid=shSid("s",me,l.id),rows=JSON.stringify(pfClean("scan",[l])[0].rows),h=shHash(l.name+"\n"+rows);want[sid]=h;
+  if(done[sid]!==h)todo.push({sid:sid,h:h,f:{kind:"scan",name:pfS(l.name,60),rows:rows}})});
+ EM.forEach(function(r){if(!r.own||!r.sh)return;var sid=shSid("e",me,r.f+"_"+r.mode),h=shHash([r.label,r.f,r.mode,r.notes].join("|"));want[sid]=h;
+  if(done[sid]!==h)todo.push({sid:sid,h:h,f:{kind:"emerg",name:pfS(r.label,60),f:pfS(r.f,12),mode:pfS(r.mode,12),notes:pfS(r.notes,200)}})});
+ Object.keys(done).forEach(function(sid){if(!want[sid])todo.push({sid:sid,del:1})});
+ if(!todo.length)return;SHB.busy=true;
+ (function next(){var x=todo.shift();if(!x){SHB.busy=false;_pfStore("sh_mine",JSON.stringify(done));SH.t=0;shLoad(true);if(SHB.again){SHB.again=false;shSyncMine()}return}
+  if(x.del){shDelete(x.sid,function(ok){delete done[x.sid];next()});return}
+  if(x.f.rows&&x.f.rows.length>300000){pfMsg('<span style="color:#f59e0b">That list is too big to share (over 300 kB).</span>');next();return}
+  shWrite(x.sid,x.f,function(ok,st){if(ok)done[x.sid]=x.h;else pfMsg('<span style="color:#f59e0b">Couldn\'t share ('+(st==403?"not allowed – is your callsign set?":st?"error "+st:"no connection")+') – will try again.</span>');next()})})()}
+var _scSave335=scSave;scSave=function(){_scSave335();if(!PF.applying)setTimeout(shSyncMine,50)};
+var _emSave335=emSave;emSave=function(){_emSave335();if(!PF.applying)setTimeout(shSyncMine,50)};
+
+/* --- Scanner: My lists (with 👥 share) + Shared by others (you can add, only the owner / an admin can remove) --- */
+function shOthers(kind){var me=pfCall();return(SH.lists||[]).filter(function(l){return l.kind==kind&&l.owner&&l.owner!=me})}
+function shScanList(l){var own=[];try{own=JSON.parse(l.rows||"[]")}catch(e){}
+ return{id:"sh:"+l.id,sid:l.id,owner:l.owner,name:l.name+" ("+l.owner+")",note:"",shared:true,custom:false,
+  rows:own.map(function(r){return[r.f,r.n,r.m,r.x]}).concat(shRowsOf(l.id).map(function(r){return[r.f,r.n,r.m,r.x,r.by,r.id]}))}}
+scAll=function(){var me=pfCall();return SCAN_BUILTIN.map(function(l){return{id:l.id,name:l.name,note:l.note,rows:l.rows,custom:false}})
+ .concat(SC.map(function(l){var rows=l.rows.map(function(r){return[r.f,r.n,r.m,r.x]});if(l.sh&&me)rows=rows.concat(shRowsOf(shSid("s",me,l.id)).map(function(r){return[r.f,r.n,r.m,r.x,r.by,r.id]}));
+   return{id:l.id,name:l.name,note:"",rows:rows,custom:true,sh:!!l.sh,n:l.rows.length}}))
+ .concat(shOthers("scan").map(shScanList))};
+scFill=function(selId){var s=$("scSel"),h='<optgroup label="Built-in lists">',O=shOthers("scan");
+ SCAN_BUILTIN.forEach(function(l){h+='<option value="'+l.id+'">'+esc(l.name)+' ('+l.rows.length+')</option>'});
+ h+='</optgroup><optgroup label="My lists">'+(SC.length?SC.map(function(l){return'<option value="'+l.id+'">'+esc(l.name)+' ('+l.rows.length+')'+(l.sh?' · 👥 shared':'')+'</option>'}).join(""):'<option disabled>(none yet – tap + New list)</option>')+'</optgroup>';
+ if(O.length)h+='<optgroup label="Shared by others">'+O.map(function(l){var L=shScanList(l);return'<option value="'+esc(L.id)+'">'+esc(L.name)+' ('+L.rows.length+')</option>'}).join("")+'</optgroup>';
+ s.innerHTML=h;s.value=selId||store("scan_sel")||"cb_uk";if(!s.value)s.value="cb_uk";scRender()};
+scRender=function(){var l=scCur();if(!l)return;store("scan_sel",l.id);var me=pfCall(),own=l.custom,other=!!l.shared,adm=!!FB.admin;
+ $("scRen").hidden=$("scDel").hidden=!own;$("scAdd").hidden=!(own||other);$("scShare").hidden=!own;$("scAdmDel").hidden=!(other&&adm);
+ $("scShare").textContent=l.sh?"👥 Shared – stop sharing":"👥 Share with everyone";
+ var note=l.note;
+ if(own&&l.sh)note="👥 Shared with everyone"+(me?" as "+me:"")+". Others can see it and add frequencies to it; only you can change or remove anything.";
+ if(other)note="👥 Shared by "+l.owner+". You can add frequencies to it; only "+l.owner+" can change or remove them.";
+ $("scNote").innerHTML=note?'<div class="info">'+esc(note)+'</div>':'';
+ var q=$("scFilter").value.toLowerCase();
+ $("scBody").innerHTML=l.rows.map(function(r,i){if(q&&(r.slice(0,4).join(" ").toLowerCase().indexOf(q)<0))return"";var added=!!r[5],can=own||(added&&adm);
+   return'<tr><td class="f">'+esc(r[0])+'</td><td>'+esc(r[1])+(r[4]?'<div class="mut small">added by '+esc(r[4])+'</div>':'')+'</td><td>'+esc(r[2])+'</td><td class="small">'+esc(r[3])+'</td><td>'+(can?'<button class="x" data-i="'+i+'">✕</button>':'')+'</td></tr>'}).join("")
+  ||'<tr><td colspan="5" class="mut">No frequencies'+(own||other?' yet – add one below.':'.')+'</td></tr>';
+ $("scMsg").textContent=""};
+$("scBody").onclick=function(e){var i=e.target.dataset.i;if(i===undefined)return;var L=scCur();if(!L)return;var r=L.rows[+i];if(!r)return;
+ if(r[5]){e.target.disabled=true;FB.del("sharedrows",r[5],function(ok){if(ok){SH.rows=SH.rows.filter(function(x){return x.id!=r[5]});scFill(L.id)}else{e.target.disabled=false;$("scMsg").textContent="Couldn't remove it (not allowed or no connection)."}});return}
+ var l=SC.filter(function(x){return x.id==L.id})[0];if(!l||+i>=l.rows.length)return;l.rows.splice(+i,1);scSave();scFill(l.id)};
+var _scAdd335=$("scAddBtn").onclick;
+$("scAddBtn").onclick=function(){var L=scCur();if(!L||!L.shared)return _scAdd335.apply(this,arguments);
+ var v=parseFloat($("scF").value.replace(",","."));if(!(v>0)){$("scMsg").textContent="Enter a frequency in MHz.";return}
+ var me=pfCall();if(!me){$("scMsg").textContent='Set your callsign first (tap "You" at the top).';return}
+ var f={list:L.sid,f:String(v),n:pfS($("scN").value,60),m:pfS($("scM").value,12),x:pfS($("scX").value,200),by:pfS(me,12),uid:FB.auth&&FB.auth.uid||""},b=this;b.disabled=true;$("scMsg").textContent="Adding…";
+ FB.token(function(t){if(!t){b.disabled=false;$("scMsg").textContent="No connection – not added.";return}f.uid=FB.auth.uid;var rid=FB.rid();
+  fbCommit([{update:{name:fbDoc("sharedrows/"+rid),fields:FB.enc(f)},currentDocument:{exists:false},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){b.disabled=false;
+   if(ok){f.id=rid;f.at=new Date().toISOString();SH.rows.push(f);$("scF").value=$("scN").value=$("scX").value="";scFill(L.id);$("scMsg").textContent="✓ Added to "+L.owner+"'s list – everyone can see it."}
+   else $("scMsg").textContent="Couldn't add it ("+(st==403?"not allowed – the list may have been removed":"error "+st)+")."})})};
+$("scShare").onclick=function(){var l=SC.filter(function(x){return x.id==$("scSel").value})[0];if(!l)return;
+ if(!pfCall()){$("scMsg").textContent='Set your callsign first (tap "You" at the top) – shared lists show your callsign.';return}
+ if(l.sh)delete l.sh;else l.sh=1;scSave();scFill(l.id);
+ $("scMsg").textContent=l.sh?"Sharing with everyone… others can see it and add frequencies; only you can change or remove them.":"Stopped sharing – it's back to only you."};
+$("scAdmDel").onclick=function(){var L=scCur();if(!L||!L.shared||!FB.admin)return;var b=this;b.disabled=true;
+ shDelete(L.sid,function(ok){b.disabled=false;if(ok){scFill("cb_uk");$("scMsg").textContent="Shared list deleted."}else $("scMsg").textContent="Couldn't delete it."})};
+
+/* --- Emergency: 👥 on each frequency you added; others' shared frequencies listed (admins can delete them) --- */
+emRow=function(r,i){return'<tr><td>'+(r.prio?'<b style="color:#f5a524">★ '+r.prio+'</b> ':'')+esc(r.label)+(r.sh?'<div class="small" style="color:#22c55e">👥 shared</div>':'')+'</td><td class="f">'+esc(r.f)+'</td><td>'+esc(r.mode)+'</td><td class="small">'+esc(r.notes)+'</td><td>'
+ +(r.own?'<button class="x" data-sh="'+i+'" title="'+(r.sh?'Stop sharing':'Share with everyone')+'" style="'+(r.sh?'color:#22c55e':'')+'">👥</button><button class="x" data-i="'+i+'">✕</button>':'')+'</td></tr>'};
+emRender=function(){var P=[],R=[];EM.forEach(function(r,i){(r.prio?P:R).push(emRow(r,i))});
+ shOthers("emerg").forEach(function(s){R.push('<tr><td>'+esc(s.name)+'<div class="mut small">👥 shared by '+esc(s.owner)+'</div></td><td class="f">'+esc(s.f)+'</td><td>'+esc(s.mode)+'</td><td class="small">'+esc(s.notes)+'</td><td>'+(FB.admin?'<button class="x" data-shdel="'+esc(s.id)+'" title="Delete (admin)">✕</button>':'')+'</td></tr>')});
+ $("emPrioBody").innerHTML=P.join("");$("emPrio").hidden=!P.length;$("emBody").innerHTML=R.join("")};
+var _emBody335=$("emBody").onclick;
+$("emBody").onclick=function(e){var d=e.target.dataset;
+ if(d.sh!==undefined){var r=EM[+d.sh];if(!r||!r.own)return;if(!pfCall()){$("emMsg").textContent='Set your callsign first (tap "You" at the top) – shared frequencies show your callsign.';return}
+  if(r.sh)delete r.sh;else r.sh=1;emSave();emRender();$("emMsg").textContent=r.sh?"Shared with everyone – it shows in their Emergency tab with your callsign.":"Stopped sharing.";return}
+ if(d.shdel){if(!FB.admin)return;e.target.disabled=true;shDelete(d.shdel,function(ok){emRender();$("emMsg").textContent=ok?"Shared frequency deleted.":"Couldn't delete it."});return}
+ return _emBody335.apply(this,arguments)};
+
+/* --- when to sync / load (only when the app is open; no background timers) --- */
+var _showTab335=showTab;showTab=function(t){_showTab335(t);if(t=="scan"||t=="emerg"||t=="rep"||t=="act")pfPull(false);if(t=="scan"||t=="emerg")shLoad(false)};
+document.addEventListener("visibilitychange",function(){if(document.hidden){if(PF.timer)pfPush()}else{pfPull(false);if(curTab=="scan"||curTab=="emerg")shLoad(false)}});
+var _meShow335=meShow;meShow=function(){var r=_meShow335.apply(this,arguments);var id=pfCall();if(id&&id!=PF.forCall&&!PF.busy)setTimeout(function(){pfPull(false)},500);return r};
+setTimeout(function(){pfPull(true);if(curTab=="scan"||curTab=="emerg")shLoad(true)},3500);
+try{scFill($("scSel").value);emRender()}catch(e){}
+
+/* ===== v3.35 (Pete 28 Nov 18:56): on-air listings belong to your CALLSIGN, not the device. Phone and laptop with the
+   same callsign both show "You're on ..." with ✕, share the 3-frequency limit, can change or take off the other's
+   listing, and your own listing is no longer shown under "On air now" with "Join them". ===== */
+acMineOf=function(L){var u=FB.auth&&FB.auth.uid,c=pfCall();return(L||[]).filter(function(d){return(u&&(d.id==u||d.id==u+"_2"||d.id==u+"_3"))||(c&&d.call&&rcuBaseCall(d.call)==c)})};
+var _acSet335=acSet;acSet=function(freq,mode,note,cb,lab0){var v=acFreqOf(freq),M=acMineOf(AC.list||[]);
+ if(v!=null&&QZ.call&&M.length>=AC_MAX&&!M.some(function(d){return acSame(acFreqOf(d.freq),v)})){$("acMsg").innerHTML='<span style="color:#ef4444">You\'re already showing '+AC_MAX+' frequencies (from this or your other devices) – take one off (✕) first.</span>';return cb&&cb(false)}
+ return _acSet335.apply(this,arguments)};
+try{if(AC.list){AC.mine=acMineOf(AC.list);AC.me=AC.mine[0]||null;acRender()}}catch(e){}
 </script>
 </body></html>
