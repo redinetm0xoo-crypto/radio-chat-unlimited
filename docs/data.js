@@ -199,9 +199,12 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.35";
+var APP_VERSION = "3.36";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.36", date:"28 Nov 2026", items:[
+  "New LOS tab: line of sight between two stations – type a callsign (APRS, then QRZ), a repeater, a locator or lat, lon, or drag the A / B pins on the map",
+  "Shows clear / blocked, where the terrain gets in the way, a height profile with the Fresnel zone, distance and bearings, and how high an aerial would need to be to clear it"]},
  {v:"3.35", date:"28 Nov 2026", items:[
   "Your own frequencies now follow your callsign: scanner lists, emergency frequencies you've added, favourite repeaters and the Activity \"Recent\" buttons show on your phone, computer and any other device with the same callsign",
   "Share a scanner list with everyone (👥 Share with everyone) – others see it under \"Shared by others\" and can add frequencies to it; only you can change or remove anything",

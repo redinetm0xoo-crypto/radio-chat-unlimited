@@ -168,6 +168,25 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 #apMeChip{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700;color:inherit;line-height:1.4}
 #apMeChip[hidden]{display:none}#apMeChip .d{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}#apMeChip.off .d{background:#6b7280;box-shadow:none}
 #apMeChip .t{font-weight:600;opacity:.8}#apMeChip svg{width:14px;height:14px}
+
+/* v3.36 LOS tab */
+.losGrid{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:end;margin-top:10px}
+.losGrid label,.losGrid2 label{display:flex;flex-direction:column;gap:3px}
+.losGrid2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.losGrid input,.losGrid2 input{width:100%;box-sizing:border-box}
+.losMap{position:relative;height:300px;overflow:hidden;border-radius:10px;margin-top:10px;background:#0b1220;touch-action:none;user-select:none;cursor:grab}
+.losTiles img{position:absolute;width:256px;height:256px;pointer-events:none}
+.losSvg{position:absolute;left:0;top:0;pointer-events:none}
+.losPin{position:absolute;width:30px;height:30px;margin:-30px 0 0 -15px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#f5a524;color:#111;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.6);cursor:grab;touch-action:none;z-index:2}
+.losPin.B{background:#38bdf8}
+.losPin::after{content:attr(data-p);transform:rotate(45deg);font-size:13px}
+.losPin{font-size:0}
+.losZ{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px;z-index:3}
+.losZ button{width:32px;height:32px;border-radius:8px;border:0;background:#1e293b;color:#e2e8f0;font-size:18px;font-weight:700}
+.losRes{padding:8px 10px;border-radius:8px;line-height:1.4}
+.losRes.ok{background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.5)}
+.losRes.warn{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5)}
+.losRes.bad{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.5)}
 </style></head>
 <body>
 <header>
@@ -185,7 +204,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 </header>
 <div id="updBanner" hidden><b id="updTitle"></b><div class="btns"><button class="btn sm alt" id="updNotes">What's new</button><a class="btn sm" id="updGo">Update</a><button class="btn sm alt" id="updLater">Later</button></div><div id="updBody" class="small mut" hidden style="white-space:pre-wrap;margin-top:8px"></div></div>
 <nav id="tabs">
-<button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg">Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
+<button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg">Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="los">LOS</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
 </nav>
 <div id="acBar" hidden><span id="acBarTx"></span><button class="btn sm" id="acBarYes">Yes, show me</button><button class="btn sm alt" id="acBarNo">Not now</button></div>
 <div id="admModal" hidden><div class="card">
@@ -684,6 +703,36 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div class="mut small" style="margin-top:6px">WebSDR run by BATC &amp; AMSAT-UK – opens in your browser.</div></div>
  <div class="mut small" id="satSrc" style="text-align:center;margin:6px 0"></div>
 </section>
+<section id="los" hidden>
+ <div class="card">
+  <h2 style="margin:0 0 4px">⛰️ Line of sight (LOS)</h2>
+  <div class="mut small">Is there a clear path between two stations? Type a callsign (looks up APRS, then QRZ), a repeater (e.g. GB3XO), a locator (IO92AH) or "lat, lon" – or drag the A / B pins on the map.</div>
+  <div class="losGrid">
+   <label class="small"><b style="color:#f5a524">A</b> <input id="losA" placeholder="Callsign, repeater, locator…" autocomplete="off" autocapitalize="characters"></label>
+   <button class="btn sm alt" id="losAMe" title="Use my position">📍 Me</button>
+   <label class="small"><b style="color:#38bdf8">B</b> <input id="losB" placeholder="Callsign, repeater, locator…" autocomplete="off" autocapitalize="characters"></label>
+   <button class="btn sm alt" id="losBMe" title="Use my position">📍 Me</button>
+  </div>
+  <div class="losGrid2">
+   <label class="small">Aerial A (m above ground) <input id="losHA" type="number" inputmode="decimal" min="0" max="300" value="10"></label>
+   <label class="small">Aerial B (m above ground) <input id="losHB" type="number" inputmode="decimal" min="0" max="300" value="10"></label>
+   <label class="small">Frequency (MHz) <input id="losF" type="number" inputmode="decimal" min="1" max="10500" value="145.5"></label>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+   <button class="btn" id="losGo">Check line of sight</button>
+   <button class="btn sm alt" id="losSwap">⇅ Swap</button>
+   <span class="mut small" id="losFind"></span>
+  </div>
+  <div id="losMap" class="losMap"><div class="losTiles"></div><svg class="losSvg"></svg><div class="losPin" data-p="A">A</div><div class="losPin B" data-p="B">B</div>
+   <div class="losZ"><button data-z="1">+</button><button data-z="-1">−</button></div></div>
+  <div class="mut small" style="margin-top:4px">Drag A or B to move them; drag the map to pan. Map © OpenStreetMap contributors.</div>
+  <div id="losOut" style="margin-top:10px"></div>
+  <canvas id="losProf" height="200" style="width:100%;height:200px;margin-top:6px;display:none;background:#0b1220;border-radius:8px"></canvas>
+  <div class="mut small" id="losNote" style="margin-top:6px">Terrain only – buildings and trees aren't included. Earth curvature allowed for with normal radio refraction (k = 4/3). Elevation data: Copernicus DEM 90 m via <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</div>
+  <div class="small" style="margin-top:6px">Second opinion: <a href="https://myz06vette.github.io/rf-los" target="_blank" rel="noopener">Mike's RF Line of Sight (N4MXB) ↗</a></div>
+ </div>
+</section>
+
 
 
 <section id="set" hidden>
@@ -3240,5 +3289,130 @@ var _acSet335=acSet;acSet=function(freq,mode,note,cb,lab0){var v=acFreqOf(freq),
  if(v!=null&&QZ.call&&M.length>=AC_MAX&&!M.some(function(d){return acSame(acFreqOf(d.freq),v)})){$("acMsg").innerHTML='<span style="color:#ef4444">You\'re already showing '+AC_MAX+' frequencies (from this or your other devices) – take one off (✕) first.</span>';return cb&&cb(false)}
  return _acSet335.apply(this,arguments)};
 try{if(AC.list){AC.mine=acMineOf(AC.list);AC.me=AC.mine[0]||null;acRender()}}catch(e){}
+
+/* ===== v3.36 (Pete 28 Nov 21:26): LOS tab - line of sight between two stations. A / B from a callsign (APRS position,
+   then QRZ lat/lon, QRZ locator, QRZ town via OpenStreetMap), a repeater callsign, a locator or "lat, lon", or by
+   dragging the pins. Terrain along the path from Open-Meteo's elevation API (Copernicus 90 m DEM, free, no key, up to
+   100 points per request, 1-2 requests per check), earth curvature with k = 4/3, first Fresnel zone (60 % clearance).
+   Only runs when you press Check / move a pin / open the tab. ===== */
+var LOS=loadJSON("los_cfg",{});
+(function(){var P=apMyPos()||homePos();if(!LOS.A||!isFinite(LOS.A.lat))LOS.A={lat:+(+P.lat).toFixed(5),lon:+(+P.lon).toFixed(5),label:"Me",q:""};
+ if(!LOS.B||!isFinite(LOS.B.lat)){var g=RP.filter(function(r){return r.call=="GB3XO"&&r.lat})[0];LOS.B=g?{lat:+g.lat,lon:+g.lon,label:"GB3XO",q:"GB3XO"}:{lat:52.35,lon:-1.85,label:"",q:""}}
+ if(!(LOS.ha>=0))LOS.ha=10;if(!(LOS.hb>=0))LOS.hb=10;if(!(LOS.f>0))LOS.f=145.5})();
+var LM={z:0,c:null,drag:null,res:null,seq:0,cache:{}};
+function losSave(){_pfStore("los_cfg",JSON.stringify({A:LOS.A,B:LOS.B,ha:LOS.ha,hb:LOS.hb,f:LOS.f}))}
+function losKm(a,b){var r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+function losLL(x,y,z){var n=256*Math.pow(2,z);return{lat:Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,lon:x/n*360-180}}
+function losFmtKm(k){return(k<10?k.toFixed(2):k.toFixed(1))+" km ("+(k/1.609344).toFixed(k<16?2:1)+" mi)"}
+function losShowInputs(){$("losA").value=LOS.A.label||"";$("losB").value=LOS.B.label||"";$("losHA").value=LOS.ha;$("losHB").value=LOS.hb;$("losF").value=LOS.f}
+function losMsg(h){$("losFind").innerHTML=h||""}
+/* ---- find a place from what was typed ---- */
+function losResolve(q,cb){q=String(q||"").trim();if(!q)return cb(null,"Type a callsign, repeater, locator or lat, lon.");
+ var Q=q.toUpperCase(),m=q.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+ if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)return cb({lat:+m[1],lon:+m[2],label:(+m[1]).toFixed(5)+", "+(+m[2]).toFixed(5),src:"position"});
+ if(/^(ME|MY ?POSITION|YOU)$/.test(Q)){var P=apMyPos()||homePos();return cb({lat:+P.lat,lon:+P.lon,label:"Me",src:P.src?String(P.src):"Redditch (no GPS)"})}
+ if(/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/.test(Q)){var g=loc2ll(Q.slice(0,6));if(g)return cb({lat:g.lat,lon:g.lon,label:Q,src:"locator "+Q.slice(0,6)+(Q.length<6?" (approximate – 4-character square)":"")})}
+ var bc=Q.replace(/[^A-Z0-9\/]/g,""),base=baseCall(bc);
+ var rp=RP.filter(function(r){return r.call==base&&r.lat&&r.lon});if(rp.length)return cb({lat:+rp[0].lat,lon:+rp[0].lon,label:base,src:"repeater "+base+" ("+(rp[0].town||"")+")"+(rp[0].approx?" – approximate":"")});
+ var ap=AP.pos&&AP.pos[base];if(ap&&isFinite(ap.lat)){var ago=Math.round((Date.now()/1000-ap.t)/3600);return cb({lat:+ap.lat,lon:+ap.lng,label:base,src:"APRS "+ap.n+(ago>=1?" ("+(ago<48?ago+" h":Math.round(ago/24)+" days")+" ago)":"")})}
+ if(!/^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z]$/.test(base))return cb(null,"Couldn't understand \""+esc(q)+"\".");
+ losMsg("Looking up "+esc(base)+" on QRZ…");
+ qzLogin(function(k,er){if(!k)return cb(null,(er||"QRZ login needed")+" – or type a locator / lat, lon.");
+  post("https://xmldata.qrz.com/xml/current/",{s:k,callsign:base},function(t){if(!t)return cb(null,"Couldn't reach QRZ.");
+   var x=new DOMParser().parseFromString(t,"text/xml");if(!xget(x,"Key"))qzKey=null;if(!xget(x,"call"))return cb(null,esc(base)+" not found on QRZ.");
+   var la=parseFloat(xget(x,"lat")),lo=parseFloat(xget(x,"lon")),gr=xget(x,"grid");
+   if(isFinite(la)&&isFinite(lo)&&(la||lo))return cb({lat:la,lon:lo,label:base,src:"QRZ position"+(gr?" ("+gr+")":"")});
+   if(gr&&loc2ll(gr)){var p=loc2ll(gr);return cb({lat:p.lat,lon:p.lon,label:base,src:"QRZ locator "+gr+(gr.length<6?" (approximate)":"")})}
+   var a=qzAddrOf(x);if(!a)return cb(null,esc(base)+" has no location on QRZ – type a locator or lat, lon.");
+   var done=function(ll){if(!ll)return cb(null,"Couldn't find \""+esc(a)+"\" on the map.");cb({lat:ll[0],lon:ll[1],label:base,src:"QRZ town: "+a+" (approximate)"})};
+   if(GEO[a])return done(GEO[a]);
+   var r=new XMLHttpRequest();r.open("GET","https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(a));r.timeout=15000;
+   r.onload=function(){var o=null;try{o=JSON.parse(r.responseText)[0]}catch(e){}var ll=o&&o.lat?[+(+o.lat).toFixed(4),+(+o.lon).toFixed(4)]:0;GEO[a]=ll;geoSave();done(ll)};
+   r.onerror=r.ontimeout=function(){done(0)};r.send()})})}
+/* ---- map with draggable pins ---- */
+function losFit(){var el=$("losMap"),W=el.offsetWidth||340,H=el.offsetHeight||300,A=LOS.A,B=LOS.B,z;
+ for(z=17;z>3;z--){var a=mPx(A.lat,A.lon,z),b=mPx(B.lat,B.lon,z);if(Math.abs(a.x-b.x)<W-70&&Math.abs(a.y-b.y)<H-70)break}
+ var a2=mPx(A.lat,A.lon,z),b2=mPx(B.lat,B.lon,z);LM.z=z;LM.c=losLL((a2.x+b2.x)/2,(a2.y+b2.y)/2,z)}
+function losMap(){var el=$("losMap");if(!el||$("los").hidden)return;var W=el.offsetWidth||340,H=el.offsetHeight||300;if(!LM.c)losFit();
+ var z=LM.z,N=Math.pow(2,z),ctr=mPx(LM.c.lat,LM.c.lon,z),x0=ctr.x-W/2,y0=ctr.y-H/2,h="";
+ for(var tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++)for(var ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++){if(ty<0||ty>=N)continue;
+  h+='<img alt="" draggable="false" src="https://tile.openstreetmap.org/'+z+'/'+((tx%N+N)%N)+'/'+ty+'.png" style="left:'+Math.round(tx*256-x0)+'px;top:'+Math.round(ty*256-y0)+'px">'}
+ el.querySelector(".losTiles").innerHTML=h;
+ var a=mPx(LOS.A.lat,LOS.A.lon,z),b=mPx(LOS.B.lat,LOS.B.lon,z),col=LM.res?(LM.res.blocked?"#ef4444":"#22c55e"):"#f5a524",s='';
+ s+='<line x1="'+(a.x-x0)+'" y1="'+(a.y-y0)+'" x2="'+(b.x-x0)+'" y2="'+(b.y-y0)+'" stroke="#000" stroke-opacity=".45" stroke-width="6"/><line x1="'+(a.x-x0)+'" y1="'+(a.y-y0)+'" x2="'+(b.x-x0)+'" y2="'+(b.y-y0)+'" stroke="'+col+'" stroke-width="3"'+(LM.res?'':' stroke-dasharray="8 6"')+'/>';
+ if(LM.res&&LM.res.worst){var w=LM.res.worst,q=mPx(w.lat,w.lon,z);s+='<circle cx="'+(q.x-x0)+'" cy="'+(q.y-y0)+'" r="7" fill="none" stroke="'+col+'" stroke-width="3"/>'}
+ var sv=el.querySelector(".losSvg");sv.setAttribute("width",W);sv.setAttribute("height",H);sv.innerHTML=s;
+ var pA=el.querySelector('[data-p="A"]'),pB=el.querySelector('[data-p="B"]');pA.style.left=(a.x-x0)+"px";pA.style.top=(a.y-y0)+"px";pB.style.left=(b.x-x0)+"px";pB.style.top=(b.y-y0)+"px"}
+(function(){var el=$("losMap"),st=null,raf=0;
+ function xy(e){var r=el.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+ el.addEventListener("pointerdown",function(e){if(e.target.closest(".losZ"))return;var p=e.target.closest(".losPin");var q=xy(e);
+  st={pin:p?p.dataset.p:null,x:q.x,y:q.y,c:LM.c,moved:false};try{el.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+ el.addEventListener("pointermove",function(e){if(!st)return;var q=xy(e),W=el.offsetWidth,H=el.offsetHeight,z=LM.z,ctr=mPx(st.c.lat,st.c.lon,z);
+  if(Math.abs(q.x-st.x)+Math.abs(q.y-st.y)>3)st.moved=true;if(!st.moved)return;
+  if(st.pin){var cc=mPx(LM.c.lat,LM.c.lon,z),ll=losLL(cc.x-W/2+q.x,cc.y-H/2+q.y,z);LOS[st.pin]={lat:+ll.lat.toFixed(5),lon:+ll.lon.toFixed(5),label:ll.lat.toFixed(5)+", "+ll.lon.toFixed(5),q:""};LM.res=null}
+  else LM.c=losLL(ctr.x-(q.x-st.x),ctr.y-(q.y-st.y),z);
+  if(!raf)raf=requestAnimationFrame(function(){raf=0;losMap()})});
+ function end(){if(!st)return;var s=st;st=null;if(s.pin&&s.moved){losShowInputs();losSave();losMsg("Pin "+s.pin+" moved.");losRun()}}
+ el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);
+ el.querySelector(".losZ").onclick=function(e){var d=+e.target.dataset.z;if(!d)return;LM.z=Math.max(4,Math.min(17,LM.z+d));losMap()}})();
+/* ---- terrain + the sums ---- */
+function losElev(pts,cb){var key=pts.map(function(p){return p.lat.toFixed(4)+","+p.lon.toFixed(4)}).join(";");if(LM.cache[key])return cb(LM.cache[key]);
+ var out=[],i=0,chunks=[];for(var j=0;j<pts.length;j+=100)chunks.push(pts.slice(j,j+100));
+ (function next(){if(i>=chunks.length){LM.cache[key]=out;return cb(out)}var c=chunks[i++];
+  var x=new XMLHttpRequest();x.open("GET","https://api.open-meteo.com/v1/elevation?latitude="+c.map(function(p){return p.lat.toFixed(5)}).join(",")+"&longitude="+c.map(function(p){return p.lon.toFixed(5)}).join(","));x.timeout=20000;
+  x.onload=function(){var e=null;try{e=JSON.parse(x.responseText).elevation}catch(er){}if(!e||e.length!=c.length)return cb(null,x.status==429?"Elevation service busy – try again in a minute.":"Couldn't get terrain heights (error "+x.status+").");out=out.concat(e.map(function(v){return+v||0}));next()};
+  x.onerror=x.ontimeout=function(){cb(null,"Couldn't reach the elevation service – check your internet connection.")};x.send()})()}
+function losRun(){var A=LOS.A,B=LOS.B,D=losKm(A,B),seq=++LM.seq;LOS.ha=Math.max(0,Math.min(300,+$("losHA").value||0));LOS.hb=Math.max(0,Math.min(300,+$("losHB").value||0));LOS.f=Math.max(1,Math.min(10500,+$("losF").value||145.5));losSave();
+ if(D<0.01){$("losOut").innerHTML='<div class="info">A and B are in the same place – move one of them.</div>';$("losProf").style.display="none";LM.res=null;losMap();return}
+ if(D>500){$("losOut").innerHTML='<div class="info">That\'s '+losFmtKm(D)+' – too far for a line-of-sight path (this tool works up to 500 km).</div>';$("losProf").style.display="none";LM.res=null;losMap();return}
+ var N=Math.max(40,Math.min(200,Math.ceil(D*1000/120)+1)),pts=[];for(var i=0;i<N;i++){var t=i/(N-1);pts.push({lat:A.lat+(B.lat-A.lat)*t,lon:A.lon+(B.lon-A.lon)*t,t:t})}
+ $("losOut").innerHTML='<div class="mut">Getting the terrain along the path…</div>';
+ losElev(pts,function(el,er){if(seq!=LM.seq)return;if(!el){$("losOut").innerHTML='<div class="info" style="color:#f59e0b">'+er+'</div>';return}
+  var Re=6371*4/3,lam=299.792458/LOS.f,hA=el[0]+LOS.ha,hB=el[N-1]+LOS.hb,P=[],minC=1e9,minF=1e9,wC=null,wF=null,needA=0,needB=0,needFA=0,needFB=0,hi=-1e9,hiP=null;
+  for(var i=0;i<N;i++){var t=pts[i].t,d=D*t,bul=d*(D-d)/(2*Re)*1000,eff=el[i]+bul,line=hA+(hB-hA)*t,r1=(i&&i<N-1)?Math.sqrt(lam*d*1000*(D-d)*1000/(D*1000)):0,c=line-eff;
+   P.push({d:d,g:el[i],eff:eff,line:line,r1:r1,lat:pts[i].lat,lon:pts[i].lon});if(el[i]>hi){hi=el[i];hiP=P[i]}
+   if(i&&i<N-1){if(c<minC){minC=c;wC=P[i]}if(c-0.6*r1<minF){minF=c-0.6*r1;wF=P[i]}
+    if(c<0){needA=Math.max(needA,-c/(1-t));needB=Math.max(needB,-c/t)}
+    if(c-0.6*r1<0){needFA=Math.max(needFA,(0.6*r1-c)/(1-t));needFB=Math.max(needFB,(0.6*r1-c)/t)}}}
+  var blocked=minC<0,fres=!blocked&&minF<0;LM.res={blocked:blocked,fres:fres,worst:blocked?wC:null,P:P,D:D,hA:hA,hB:hB};
+  var br=bearing(A.lat,A.lon,B.lat,B.lon),bb=bearing(B.lat,B.lon,A.lat,A.lon),h='';
+  if(blocked)h+='<div class="losRes bad">❌ <b>Blocked by terrain</b> '+losFmtKm(wC.d)+' from A – the ground there ('+Math.round(wC.g)+' m) is about '+Math.round(-minC)+' m above the straight line.</div>';
+  else h+='<div class="losRes ok">✅ <b>Clear line of sight</b> – the path clears the ground by at least '+Math.round(minC)+' m'+(wC?' ('+losFmtKm(wC.d)+' from A)':'')+'.</div>'
+   +'<div class="small" style="margin-top:4px">'+(fres?'Fresnel zone: <span style="color:#f59e0b">partly blocked</span> '+losFmtKm(wF.d)+' from A at '+(+LOS.f)+' MHz – usual on VHF with low aerials, may cost a few dB.':'Fresnel zone: <span style="color:#22c55e">clear</span> (60 %) at '+(+LOS.f)+' MHz – best case.')+'</div>';
+  if(blocked&&needA<2000)h+='<div class="small" style="margin-top:4px">To see over it: aerial A about <b>'+Math.ceil(LOS.ha+needA)+' m</b> high, or aerial B about <b>'+Math.ceil(LOS.hb+needB)+' m</b>'+(needFA<2000?' (for a clear Fresnel zone: A '+Math.ceil(LOS.ha+needFA)+' m or B '+Math.ceil(LOS.hb+needFB)+' m)':'')+'.</div>';
+  else if(fres&&needFA<2000)h+='<div class="mut small">For a fully clear Fresnel zone: aerial A about '+Math.ceil(LOS.ha+needFA)+' m or aerial B about '+Math.ceil(LOS.hb+needFB)+' m.</div>';
+  h+='<div class="small" style="margin-top:6px;line-height:1.6"><b>'+losFmtKm(D)+'</b> · A→B '+Math.round(br)+'° '+compass(br)+' · B→A '+Math.round(bb)+'° '+compass(bb)+'<br>'
+   +'A: <b>'+esc(A.label||"pin")+'</b> ground '+Math.round(P[0].g)+' m + '+LOS.ha+' m aerial'+(A.src?' <span class="mut">('+esc(A.src)+')</span>':'')+'<br>'
+   +'B: <b>'+esc(B.label||"pin")+'</b> ground '+Math.round(P[N-1].g)+' m + '+LOS.hb+' m aerial'+(B.src?' <span class="mut">('+esc(B.src)+')</span>':'')+'<br>'
+   +'Highest ground on the path: '+Math.round(hi)+' m, '+losFmtKm(hiP.d)+' from A</div>';
+  $("losOut").innerHTML=h;losProfile();losMap()})}
+function losProfile(){var R=LM.res,cv=$("losProf");if(!R){cv.style.display="none";return}cv.style.display="block";
+ var dpr=window.devicePixelRatio||1,W=cv.offsetWidth||340,H=200;cv.width=W*dpr;cv.height=H*dpr;var g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+ var P=R.P,lo=1e9,hi=-1e9;P.forEach(function(p){lo=Math.min(lo,p.eff,p.line-p.r1);hi=Math.max(hi,p.eff,p.line+p.r1*0.2)});lo=Math.min(lo,R.hA,R.hB);hi=Math.max(hi,R.hA,R.hB);
+ var pad=(hi-lo)*0.12+5;lo-=pad;hi+=pad;var L=34,T=8,Bt=20,X=function(d){return L+(W-L-6)*d/R.D},Y=function(v){return T+(H-T-Bt)*(1-(v-lo)/(hi-lo))};
+ g.fillStyle="#64748b";g.font="10px sans-serif";g.strokeStyle="#1e293b";g.lineWidth=1;
+ var step=Math.pow(10,Math.floor(Math.log10((hi-lo)/3)));if((hi-lo)/step>8)step*=2;for(var v=Math.ceil(lo/step)*step;v<hi;v+=step){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-6,Y(v));g.stroke();g.fillText(Math.round(v)+"m",2,Y(v)+3)}
+ var ks=Math.pow(10,Math.floor(Math.log10(R.D/2)))||1;if(R.D/ks>8)ks*=2;for(var k=0;k<=R.D+1e-9;k+=ks){g.fillText((ks<1?k.toFixed(1):Math.round(k))+"km",Math.min(X(k)-8,W-30),H-6)}
+ g.beginPath();g.moveTo(X(0),H-Bt);P.forEach(function(p){g.lineTo(X(p.d),Y(p.eff))});g.lineTo(X(R.D),H-Bt);g.closePath();g.fillStyle="#3f6212";g.fill();
+ g.beginPath();P.forEach(function(p,i){g[i?"lineTo":"moveTo"](X(p.d),Y(p.eff))});g.strokeStyle="#84cc16";g.lineWidth=1.5;g.stroke();
+ g.setLineDash([4,4]);g.beginPath();P.forEach(function(p,i){g[i?"lineTo":"moveTo"](X(p.d),Y(p.line-0.6*p.r1))});g.strokeStyle="#f59e0b";g.lineWidth=1;g.stroke();g.setLineDash([]);
+ g.beginPath();g.moveTo(X(0),Y(R.hA));g.lineTo(X(R.D),Y(R.hB));g.strokeStyle=R.blocked?"#ef4444":"#22c55e";g.lineWidth=2.5;g.stroke();
+ g.lineWidth=3;g.strokeStyle="#f5a524";g.beginPath();g.moveTo(X(0)+1,Y(P[0].eff));g.lineTo(X(0)+1,Y(R.hA));g.stroke();g.strokeStyle="#38bdf8";g.beginPath();g.moveTo(X(R.D)-1,Y(P[P.length-1].eff));g.lineTo(X(R.D)-1,Y(R.hB));g.stroke();
+ if(R.worst){g.beginPath();g.arc(X(R.worst.d),Y(R.worst.eff),5,0,7);g.strokeStyle=R.blocked?"#ef4444":"#f59e0b";g.lineWidth=2;g.stroke()}
+ g.fillStyle="#cbd5e1";g.fillText("A",X(0)+5,Y(R.hA)-4);g.fillText("B",X(R.D)-12,Y(R.hB)-4);g.fillStyle="#f59e0b";g.fillText("- - 60% Fresnel",W-90,T+10)}
+/* ---- buttons ---- */
+function losSet(which,cb){var v=$("los"+which).value.trim(),cur=LOS[which];if(!v)return cb&&cb(true);
+ if(cur&&(v==cur.label||v==cur.q))return cb&&cb(true);
+ losResolve(v,function(p,er){if(!p){losMsg('<span style="color:#f59e0b">'+which+': '+er+'</span>');return cb&&cb(false)}
+  LOS[which]={lat:+(+p.lat).toFixed(5),lon:+(+p.lon).toFixed(5),label:p.label,q:v,src:p.src};LM.c=null;LM.res=null;losSave();losShowInputs();losMsg(which+": "+esc(p.src));cb&&cb(true)})}
+$("losGo").onclick=function(){losSet("A",function(okA){losSet("B",function(okB){if(okA&&okB){LM.c=null;losMap();losRun()}})})};
+["losA","losB"].forEach(function(id){$(id).onkeydown=function(e){if(e.key=="Enter")$("losGo").onclick()}});
+["losHA","losHB","losF"].forEach(function(id){$(id).onchange=function(){if(LM.res)losRun()}});
+$("losAMe").onclick=function(){var P=apMyPos()||homePos();LOS.A={lat:+(+P.lat).toFixed(5),lon:+(+P.lon).toFixed(5),label:"Me",q:"",src:P.src?String(P.src):"Redditch (no GPS fix)"};losShowInputs();LM.c=null;losMap();losRun()};
+$("losBMe").onclick=function(){var P=apMyPos()||homePos();LOS.B={lat:+(+P.lat).toFixed(5),lon:+(+P.lon).toFixed(5),label:"Me",q:"",src:P.src?String(P.src):"Redditch (no GPS fix)"};losShowInputs();LM.c=null;losMap();losRun()};
+$("losSwap").onclick=function(){var a=LOS.A;LOS.A=LOS.B;LOS.B=a;var h=LOS.ha;LOS.ha=LOS.hb;LOS.hb=h;losShowInputs();losRun()};
+var _showTab336=showTab;showTab=function(t){_showTab336(t);if(t=="los"){losShowInputs();setTimeout(function(){losMap();if(!LM.res)losRun();else losProfile()},30)}};
+window.addEventListener("resize",function(){if(curTab=="los"){losMap();losProfile()}});
+if(curTab=="los")setTimeout(function(){losShowInputs();losMap();losRun()},300);
 </script>
 </body></html>
