@@ -2414,7 +2414,13 @@ function acGroupRender(){var M=acMineOf(AC.list),O=AC.list.filter(function(d){re
   '<div class="by">'+adAgo(d.at)+'</div>'+
   '<div class="btns" style="margin-top:6px"><button class="btn sm alt" data-join="'+esc(d.freq)+'" data-mode="'+esc(d.mode||"")+'">Join them on '+esc(acFmt(d.freq))+'</button>'+
   g.map(function(x){return'<a class="btn sm alt" href="https://www.qrz.com/db/'+encodeURIComponent(baseCall(x.call))+'">'+esc(x.call)+' on QRZ</a>'}).join("")+
-  nets.map(function(id){return'<button class="btn sm" data-shownet="'+id+'">Show '+esc(ntLabel(id))+'</button>'}).join("")+'</div></div>'}).join("")||'<div class="card mut">Nobody else is showing on air right now.</div>'}
+  nets.map(function(id){return'<button class="btn sm" data-shownet="'+id+'">Show '+esc(ntLabel(id))+'</button>'}).join("")+'</div></div>'}).join("")||'<div class="card mut">Nobody else is showing on air right now.</div>'
+ /* v3.53 (Pete 20:17): a box for each frequency where you're the only one on it - your callsign in green */
+ var solo=M.filter(function(m){var v=acFreqOf(m.freq);return!O.some(function(d){return acSame(acFreqOf(d.freq),v)})});
+ if(solo.length){var hS=solo.map(function(d){var l=acLabel(d);return'<div class="post acc acsolo"><div class="fq">'+esc(acFmt(d.freq))+' <span style="font-size:15px">MHz '+esc(d.mode||"")+'</span></div>'+(l?'<div style="font-weight:700;color:#f5a524">'+esc(l)+'</div>':'')+
+   '<div><b class="acme" style="color:#22c55e">'+esc(d.call)+'</b>'+(acIsAS(d)?' <span class="acas">(AllStar)</span>':'')+' <span class="mut small">· just you</span></div>'+(d.note&&d.note!="CAT"?'<div class="small mut">'+esc(d.note)+'</div>':'')+
+   '<div class="by">'+adAgo(d.at)+'</div><div class="btns" style="margin-top:6px"><button class="btn sm alt" data-join="'+esc(d.freq)+'" data-mode="'+esc(d.mode||"")+'">Join them on '+esc(acFmt(d.freq))+'</button></div></div>'}).join("");
+  if(G.length)$("acNow").insertAdjacentHTML("beforeend",hS);else $("acNow").innerHTML=hS+'<div class="card mut">Nobody else is showing on air right now.</div>'}}
 /* mode from the frequency: digimode dial frequencies from the band plan, else the usual SSB / FM / AM convention */
 function acAutoMode(v){if(v==null)return"";var best=null;Object.keys(DIGI_COA).forEach(function(b){DIGI_COA[b].forEach(function(e){if(Math.abs(e[0]-v)<0.0015&&(!best||Math.abs(e[0]-v)<Math.abs(best[0]-v)))best=e})});
  if(best)return String(best[1]).split(/[\s(]/)[0].toUpperCase();
