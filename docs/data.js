@@ -199,9 +199,13 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.41";
+var APP_VERSION = "3.42";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.42", date:"29 Nov 2026", items:[
+  "User levels: everyone is a Guest or a Member – shown next to your callsign at the top",
+  "Guests can show themselves on air, send suggestions, give signal reports and keep their own synced lists; nets are view only",
+  "Members can also run nets, share lists, add frequencies to shared lists, and post announcements and For Sale items – contact M0PTN to become a member"]},
  {v:"3.41", date:"29 Nov 2026", items:[
   "Tabs grouped to make the app easier to get round: On Air (Activity, Net, APRS), Frequencies (GB3XO, UK Repeaters, Simplex, Band Plan, Scanner), Tools (Locator, LOS, Conditions, Satellites, Antenna), Look up (QRZ, AllStar), Learn (Morse, Exam) and Community (Announcements, For Sale) – each remembers the page you last used",
   "Settings now opens from the ⚙️ at the top, next to EMERGENCY",

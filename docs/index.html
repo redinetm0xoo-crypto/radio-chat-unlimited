@@ -231,6 +231,11 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  #grpNav .dot{position:absolute;top:5px;right:calc(50% - 16px);margin:0}}
 #cogBtn{margin-left:6px;background:#14213a;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:0 6px;font-size:14px;line-height:20px;vertical-align:middle;cursor:pointer}
 #cogBtn.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+
+body.lvG #scShare,body.lvG #anNew,body.lvG #anForm,body.lvG #fsNew,body.lvG #fsForm,body.lvG [data-ack],body.lvG [data-att],
+body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #ntNext,body.lvG #ntLogSave,body.lvG #ntEmpty,body.lvG #ntRows .nth,body.lvG #ntRows .x2,body.lvG #ntRows [data-es],body.lvG #ntHelp{display:none!important}
+.lvBox h3{margin:0 0 6px;display:flex;align-items:center;gap:8px}.lvBox .lvb{border-radius:6px;padding:0 6px;font-size:11px;font-weight:800}
+#lvVTable table{width:100%}#lvVTable td,#lvVTable th{text-align:left;padding:4px 6px}#lvVTable td.c,#lvVTable th.c{text-align:center;width:70px}#lvVTable input{width:20px;height:20px}
 </style></head>
 <body>
 <header>
@@ -301,6 +306,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 
 <section id="net" hidden>
  <div class="chips" id="ntSel"></div>
+ <div class="info" id="lvNetNote" hidden>👀 View only – members can run nets. Contact M0PTN to become a member.</div>
  <div class="card">
   <div class="row"><label class="small mut" style="flex:1">Net name<input id="ntName" maxlength="40" placeholder="e.g. Tuesday 2m net"></label></div>
   <div class="row"><label class="small mut" style="flex:1">Frequency (MHz)<input id="ntFreq" inputmode="decimal" maxlength="12" placeholder="e.g. 145.250"></label>
@@ -313,7 +319,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div id="ntTurn" style="padding:4px 12px 8px"></div>
   <div id="ntRows"></div>
   <div class="btns" style="padding:0 12px"><button class="btn" id="ntNext">▶ Next station</button><button class="btn sm alt" id="ntLogSave">Clear &amp; save to log</button><button class="btn sm alt" id="ntEmpty">Empty the list</button></div>
-  <div class="mut small" style="padding:6px 12px">Go down the list, then back to the top. Drag ☰ to change the order. <b>Out</b> moves someone to the bottom in red (drag them back up, or tap Back). ✕ removes them. Names and locations come from QRZ – or tap ✎ to add them; they're remembered for next time. Everyone using the app sees the same list.</div>
+  <div class="mut small" id="ntHelp" style="padding:6px 12px">Go down the list, then back to the top. Drag ☰ to change the order. <b>Out</b> moves someone to the bottom in red (drag them back up, or tap Back). ✕ removes them. Names and locations come from QRZ – or tap ✎ to add them; they're remembered for next time. Everyone using the app sees the same list.</div>
  </div>
  <div class="mut small" id="ntSrc" style="text-align:center;margin:6px 0"></div>
  <div class="card" id="nlCard">
@@ -461,7 +467,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 </section>
 
 <section id="adm" hidden>
- <div id="admSubs" class="subTabs"><button data-s="xmit">📻 XMIT ID</button><button data-s="msg">📢 Message everyone</button><button data-s="use">📊 Usage</button><button data-s="db">🗄️ Database allowance</button><button data-s="users">👥 Users</button></div>
+ <div id="admSubs" class="subTabs"><button data-s="xmit">📻 XMIT ID</button><button data-s="msg">📢 Message everyone</button><button data-s="use">📊 Usage</button><button data-s="db">🗄️ Database allowance</button><button data-s="users">👥 Users</button><button data-s="views">👁️ Views</button></div>
 <div id="xmit" data-sub="xmit" hidden>
  <div class="card">
   <h2 style="margin:0 0 4px">📻 XMIT ID <span class="mut small">(admins only – for debugging)</span></h2>
@@ -504,14 +510,19 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  <div class="card" data-sub="users"><h2>🔒 Reset a PIN</h2><div class="mut small">For someone who's forgotten their PIN. Their devices will ask them to set a new one.</div>
   <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="pinRsCall" placeholder="Callsign" autocapitalize="characters" style="text-transform:uppercase;flex:1;min-width:120px"><button class="btn sm" id="pinRsGo">Reset PIN</button></div><div id="pinRsMsg" class="small" style="margin-top:6px"></div></div>
  <div class="card" data-sub="users">
-  <h2>Admins</h2>
-  <div id="adAdmins" style="font-weight:800;font-size:17px;color:#f5a524;margin-bottom:12px"></div>
-  <h2>App users</h2>
-  <div class="mut small">Everyone who has set a callsign and opened the app (only admin phones can see this).</div>
+  <h2>People</h2>
+  <div class="mut small">Everyone who has set a callsign and opened the app, by level. New people start as <b>Guest</b>. Members can run nets, share lists, add to shared lists and post in Community. Admins are set in the database console.</div>
   <div class="row" style="margin-top:8px"><input id="adSearch" placeholder="Search callsign or name"><button class="btn sm" id="adRef" style="flex:none">Refresh</button></div>
   <div id="adCount" class="small" style="margin-top:8px"></div>
  </div>
- <div class="card" data-sub="users" style="padding:4px 10px"><div id="adList"></div></div>
+ <div data-sub="users"><div id="adList"></div></div>
+ <div class="card" data-sub="views" hidden>
+  <h2>👁️ Views</h2>
+  <div class="mut small">Tick the pages each level can see. Admins always see everything. Settings (⚙️) and the EMERGENCY button are always there for everyone.</div>
+  <div id="lvVTable" style="margin-top:8px"></div>
+  <div class="btns"><button class="btn" id="lvVSave">Save</button><button class="btn sm alt" id="lvVReset">Defaults</button></div>
+  <div id="lvVMsg" class="small" style="margin-top:6px"></div>
+ </div>
 </section>
 
 <section id="emerg" hidden>
@@ -3812,5 +3823,92 @@ var _showTab341=showTab;showTab=function(t){_showTab341(t);grpRender()};
 /* keep labels / red dots in step with the (hidden) original buttons */
 try{new MutationObserver(function(){clearTimeout(grpRender.t);grpRender.t=setTimeout(grpRender,50)}).observe($("tabs"),{subtree:true,childList:true,characterData:true,attributes:true})}catch(e){}
 grpRender();
+
+/* ===== v3.42 (Pete 29 Nov 09:02): user levels - admin / member / guest.
+   levels/<CALL> {lvl:"member"|"guest"} - no record = guest. Only admins can change it (Admin › Users).
+   settings/views {member,guest} = comma lists of the sub-tabs HIDDEN from that level (default guests: Community).
+   Guests can't change anything other people see: no net control, sharing, adding to shared lists, announcements,
+   replies or For Sale (the database rules enforce the same). On air, suggestions, signal reports and their own
+   synced lists still work. ===== */
+var LV_DEF={member:"",guest:"ann,sale"};
+var LV={me:loadJSON("lv_me",{c:"",l:"guest"}),views:loadJSON("lv_views",LV_DEF),map:{},key:"",at:0};
+var GRP0=GRP.map(function(g){return{id:g.id,l:g.l,t:g.t.slice()}});
+function lvCall(){return baseCall(myCall())}
+function lvMine(){if(FB.admin)return"admin";return LV.me.c==lvCall()&&LV.me.l=="member"?"member":"guest"}
+function lvHidden(l){l=l||lvMine();if(l=="admin")return[];return String(LV.views[l]||"").split(",").map(function(s){return s.trim()}).filter(Boolean)}
+function lvHome(){return GRP[0]?GRP[0].t[0]:"set"}
+function lvBadge(){var b=$("meAdm");if(!b)return;var l=lvMine();b.textContent=l.toUpperCase();
+ b.style.background=l=="admin"?"#f59e0b":l=="member"?"#22c55e":"#64748b";b.style.color=l=="guest"?"#fff":"#111";b.hidden=!myCall()}
+function lvApply(force){var l=lvMine(),H=lvHidden(l),k=l+"|"+H.join(",");lvBadge();if(!force&&k==LV.key)return;LV.key=k;var g=l=="guest";
+ GRP=GRP0.map(function(x){return{id:x.id,l:x.l,t:x.t.filter(function(t){return H.indexOf(t)<0})}}).filter(function(x){return x.t.length});
+ document.body.classList.toggle("lvG",g);
+ ["ntName","ntFreq","ntStart"].forEach(function(id){var e=$(id);if(e)e.readOnly=g});$("lvNetNote").hidden=!g;
+ if(H.indexOf(curTab)>=0)showTab(lvHome());else grpRender();
+ try{scRender()}catch(e){}try{emRender()}catch(e){}try{if(curTab=="ann")anRender();if(curTab=="sale")fsRender()}catch(e){}}
+function lvLoad(force){var c=lvCall();if(!force&&Date.now()-LV.at<300000)return;LV.at=Date.now();
+ FB.json(FB.base+"/settings/views?key="+FB.key,{cache:"no-store"},function(ok,j,st){
+  if(ok&&j){var d=FB.dec(j);LV.views={member:String(d.member||""),guest:String(d.guest||"")}}else if(st==404)LV.views={member:LV_DEF.member,guest:LV_DEF.guest};else return;
+  store("lv_views",JSON.stringify(LV.views));lvApply()});
+ if(!c)return;
+ FB.json(FB.base+"/levels/"+encodeURIComponent(c)+"?key="+FB.key,{cache:"no-store"},function(ok,j,st){var l=null;
+  if(ok&&j)l=FB.dec(j).lvl=="member"?"member":"guest";else if(st==404)l="guest";if(!l||c!=lvCall())return;
+  LV.me={c:c,l:l};store("lv_me",JSON.stringify(LV.me));lvApply()})}
+var _meShow342=meShow;meShow=function(){var r=_meShow342.apply(this,arguments);try{lvApply()}catch(e){}return r};
+var _setMyCall342=setMyCall;setMyCall=function(){var r=_setMyCall342.apply(this,arguments);LV.at=0;lvLoad(true);return r};
+var _showTab342=showTab;showTab=function(t){if(lvHidden().indexOf(t)>=0)t=lvHome();_showTab342(t);if(t=="adm"&&ADMSUB=="views")lvVRender()};
+document.addEventListener("visibilitychange",function(){if(!document.hidden)lvLoad(false)});
+setTimeout(function(){lvLoad(true)},3000);
+
+/* guests: hide sharing / adding to someone else's shared list; stop writes that would change what others see */
+var _scRender342=scRender;scRender=function(){var r=_scRender342.apply(this,arguments);if(lvMine()=="guest"){var l=scCur();
+  if(l&&l.shared)$("scAdd").hidden=true;if(l&&l.custom&&l.sh){$("scShare").hidden=false;$("scShare").style.setProperty("display","inline-block","important")}else $("scShare").style.removeProperty("display")}
+ else $("scShare").style.removeProperty("display");return r};
+var _emRow342=emRow;emRow=function(r,i){var h=_emRow342(r,i);if(lvMine()=="guest"&&!r.sh)h=h.replace(/<button class="x" data-sh="[^"]*"[^>]*>👥<\/button>/,"");return h};
+var LV_GATED=/\/documents\/(announcements|forsale|nets|netnames|netlog|operators|shared|sharedrows)\//;
+var _fbCommit342=fbCommit;fbCommit=function(w,cb){if(lvMine()=="guest"&&(w||[]).some(function(x){return x.update&&LV_GATED.test(x.update.name||"")}))
+ return setTimeout(function(){cb&&cb(false,403)},0);return _fbCommit342.apply(this,arguments)};
+
+/* ---- Admin › Users: people by level (Admins / Members / Guests) with ⬆ Member / ⬇ Guest ---- */
+var _adLoad342=adLoad;adLoad=function(){_adLoad342();FB.json(FB.base+"/levels?pageSize=1000&key="+FB.key,{cache:"no-store"},function(ok,j){if(!ok)return;var M={};
+ ((j&&j.documents)||[]).forEach(function(x){var d=FB.dec(x),id=String(d.id||x.name||"").split("/").pop();if(id)M[id]=d.lvl=="member"?"member":"guest"});LV.map=M;adRender()})};
+function lvPeople(){var P={};function add(c){return P[c]||(P[c]={call:c,name:"",seen:"",ver:"",first:"",devs:[]})}
+ (AD||[]).forEach(function(u){var c=baseCall(u.call||"");if(!c)return;var p=add(c);p.devs.push(u);
+  if(!p.seen||(u.seen&&new Date(u.seen)>new Date(p.seen))){p.seen=u.seen||"";p.ver=u.ver||"";if(u.name)p.name=u.name}
+  if(!p.name&&u.name)p.name=u.name;if(u.first&&(!p.first||new Date(u.first)<new Date(p.first)))p.first=u.first});
+ Object.keys(LV.map).forEach(add);ADMIN_CALLS.forEach(function(c){add(baseCall(c))});
+ return Object.keys(P).map(function(c){var p=P[c];p.lvl=ADMIN_CALLS.map(baseCall).indexOf(c)>=0?"admin":LV.map[c]=="member"?"member":"guest";return p})
+  .sort(function(a,b){return(b.seen?new Date(b.seen):0)-(a.seen?new Date(a.seen):0)||(a.call<b.call?-1:1)})}
+adRender=function(){try{usRender()}catch(e){}var q=$("adSearch").value.trim().toUpperCase(),P=lvPeople(),noCall=(AD||[]).filter(function(u){return!baseCall(u.call||"")}).length;
+ var F=P.filter(function(p){return!q||p.call.indexOf(q)>=0||(p.name||"").toUpperCase().indexOf(q)>=0}),n=function(l){return P.filter(function(p){return p.lvl==l}).length},
+  day=P.filter(function(p){return p.seen&&Date.now()-new Date(p.seen)<864e5}).length;
+ $("adCount").innerHTML="<b>"+P.length+"</b> people · <b>"+day+"</b> opened the app in the last 24 hours · "+n("admin")+" admins · "+n("member")+" members · "+n("guest")+" guests"+(noCall?' · <span class="mut">'+noCall+' devices with no callsign</span>':'');
+ var box=function(l,title,col,btn){var L=F.filter(function(p){return p.lvl==l});
+  return'<div class="card lvBox" style="border-color:'+col+'"><h3><span class="lvb" style="background:'+col+';color:'+(l=="guest"?"#fff":"#111")+'">'+title.toUpperCase()+'</span><span class="mut small">'+L.length+(q?' found':'')+'</span></h3>'+
+  (L.map(function(p){var chg=p.devs.filter(function(u){return+(u.chg||0)>0});
+   return'<div class="rp"><div class="top"><span class="cs">'+esc(p.call)+'</span> <span class="mut small">'+esc(p.name||"")+'</span><span class="dist">'+(p.seen?adAgo(p.seen):'')+'</span></div>'+
+    '<div class="mut small">'+(p.seen?'Last opened '+fbWhen(p.seen)+(p.ver?' · v'+esc(p.ver):''):'Not seen on a device yet')+(p.devs.length>1?' · '+p.devs.length+' devices':'')+(p.first?' · first seen '+fbWhen(p.first):'')+'</div>'+
+    chg.map(function(u){var id=String(u.id||"").split("/").pop();return'<div class="mut small">Callsign changes used: <b>'+(+u.chg)+' of 2</b> <button class="btn sm alt" data-chgreset="'+esc(id)+'" style="padding:2px 8px;margin-left:6px">Reset</button></div>'}).join("")+
+    (btn?'<div class="btns" style="margin-top:6px">'+btn(p)+'</div>':'')+'</div>'}).join("")||'<div class="mut small" style="padding:6px 2px">Nobody'+(q?' matches':'')+'.</div>')+'</div>'};
+ $("adList").innerHTML=box("admin","Admins","#f59e0b",null)+
+  box("member","Members","#22c55e",function(p){return'<button class="btn sm alt" data-lvset="'+esc(p.call)+'" data-lv="guest">⬇ Guest</button>'})+
+  box("guest","Guests","#64748b",function(p){return'<button class="btn sm" data-lvset="'+esc(p.call)+'" data-lv="member">⬆ Member</button>'})};
+function lvSet(call,lvl,cb){fbCommit([{update:{name:fbDoc("levels/"+call),fields:FB.enc({lvl:lvl,by:lvCall().slice(0,12)})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],cb)}
+$("adList").addEventListener("click",function(e){var b=e.target.closest("[data-lvset]");if(!b||!FB.admin)return;var c=b.dataset.lvset,l=b.dataset.lv;b.disabled=true;b.textContent="…";
+ lvSet(c,l,function(ok,st){if(ok){LV.map[c]=l;if(c==lvCall()){LV.me={c:c,l:l};store("lv_me",JSON.stringify(LV.me))}adRender()}else{b.disabled=false;b.textContent="Failed ("+st+")"}})});
+
+/* ---- Admin › Views: which sub-tabs members and guests can see ---- */
+function lvTabName(k){var b=tabBtn(k);if(!b)return k;var c=b.cloneNode(true),d=c.querySelectorAll(".dot");for(var i=0;i<d.length;i++)d[i].remove();return c.textContent.trim()}
+function lvVRender(V){V=V||LV.views;var Hm=String(V.member||"").split(","),Hg=String(V.guest||"").split(",");
+ $("lvVTable").innerHTML='<table><thead><tr><th>Page</th><th class="c">Member</th><th class="c">Guest</th></tr></thead><tbody>'+GRP0.map(function(g){
+  return'<tr><td colspan="3" style="padding-top:10px"><b>'+esc(g.l)+'</b></td></tr>'+g.t.map(function(k){
+   return'<tr><td>'+esc(lvTabName(k))+'</td><td class="c"><input type="checkbox" data-vl="member" data-vk="'+k+'"'+(Hm.indexOf(k)<0?' checked':'')+'></td><td class="c"><input type="checkbox" data-vl="guest" data-vk="'+k+'"'+(Hg.indexOf(k)<0?' checked':'')+'></td></tr>'}).join("")}).join("")+'</tbody></table>'}
+function lvVRead(){var V={member:[],guest:[]},I=$("lvVTable").querySelectorAll("input[data-vk]");for(var i=0;i<I.length;i++)if(!I[i].checked)V[I[i].dataset.vl].push(I[i].dataset.vk);return{member:V.member.join(","),guest:V.guest.join(",")}}
+$("lvVReset").onclick=function(){lvVRender(LV_DEF);$("lvVMsg").textContent="Defaults shown – tap Save to use them."};
+$("lvVSave").onclick=function(){if(!FB.admin)return;var V=lvVRead(),b=this;b.disabled=true;$("lvVMsg").textContent="Saving…";
+ fbCommit([{update:{name:fbDoc("settings/views"),fields:FB.enc({member:V.member,guest:V.guest,by:lvCall().slice(0,12)})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){b.disabled=false;
+  if(ok){LV.views=V;store("lv_views",JSON.stringify(V));lvApply(true);$("lvVMsg").textContent="✓ Saved – everyone's app uses it next time it opens."}else $("lvVMsg").textContent="Couldn't save (error "+st+")."})};
+$("adSearch").oninput=function(){adRender()};$("adRef").onclick=function(){adLoad()};
+var _admSub342=admSub;admSub=function(s){_admSub342(s);if(s=="views")lvVRender()};
+lvApply(true);
 </script>
 </body></html>
