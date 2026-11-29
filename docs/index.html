@@ -4668,7 +4668,7 @@ var CATY={poll:function(){var r=catRig();return[catTxt("FA;FB;MD0;"+(r.dual?"MD1
   if(!r.dual&&side=="B"&&r.vs)out.push("VS1;");
   out.push("MD"+P+md+";");out.push((side=="B"?"FB":"FA")+hz+";");
   if(md=="4"){out.push("OS"+P+(o.shift>0?"1":o.shift<0?"2":"0")+";");var ti=o.tone?CAT_TONES.indexOf(Math.round(o.tone*10)/10):-1;
-   if(ti>=0){out.push("CN"+P+"0"+("00"+ti).slice(-3)+";");out.push("CT"+P+"2;")}else out.push("CT"+P+"0;")}
+   if(ti>=0){out.push("CN"+P+"0"+("00"+ti).slice(-3)+";");out.push("CT"+P+(r.k=="ftx1"?"1":"2")+";")}   /* v3.54 (Pete 20:25): Tone (encode only), not TSQ - on the FTX-1 that's CT 1 */else out.push("CT"+P+"0;")}
   return out.map(catTxt)}};
 
 /* ---------- Icom CI-V (IC-7300 / 705 / 9700 / 7610 / 7100 / 9100) ---------- */
