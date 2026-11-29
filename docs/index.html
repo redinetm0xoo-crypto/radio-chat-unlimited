@@ -217,11 +217,25 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 .pinCard .btn{margin-top:12px}body.pinLock{overflow:hidden}
 .pinRow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0}.pinRow input{width:100%;box-sizing:border-box}
 @media(max-width:520px){.pinRow{grid-template-columns:1fr}}
+
+/* v3.41 grouped tabs */
+#tabs[hidden]{display:none!important}
+#grpNav button{flex:1 0 auto;background:none;border:0;color:var(--mut);padding:12px 12px;font-size:14px;font-weight:700;border-bottom:3px solid transparent;white-space:nowrap}
+#grpNav button.on{color:var(--tx);border-color:var(--acc)}
+#grpNav .dot,#subRow .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-left:5px;vertical-align:middle}
+.subMain{margin:0 0 12px}
+#grpNav .gi{margin-right:6px}
+@media(max-width:600px){#grpNav{display:grid;grid-template-columns:repeat(6,1fr);overflow:visible}
+ #grpNav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 1px 6px;font-size:10.5px;min-width:0;position:relative}
+ #grpNav .gi{margin:0;font-size:18px;line-height:1}#grpNav .gl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ #grpNav .dot{position:absolute;top:5px;right:calc(50% - 16px);margin:0}}
+#cogBtn{margin-left:6px;background:#14213a;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:0 6px;font-size:14px;line-height:20px;vertical-align:middle;cursor:pointer}
+#cogBtn.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 </style></head>
 <body>
 <header>
  <img src="icon.png" alt="">
- <div><h1>Radio Chat Unlimited</h1><a href="https://www.qrz.com/db/M0XOO" style="text-decoration:none"><small>M0XOO</small></a><button id="emHdr" title="Redditch Emergency frequencies">EMERGENCY</button><button id="meBtn" hidden>You: <b id="meCall"></b><span id="meAdm" hidden style="background:#f59e0b;color:#111;border-radius:6px;padding:0 5px;margin-left:6px;font-size:11px;font-weight:800;vertical-align:middle">ADMIN</span></button></div>
+ <div><h1>Radio Chat Unlimited</h1><a href="https://www.qrz.com/db/M0XOO" style="text-decoration:none"><small>M0XOO</small></a><button id="emHdr" title="Redditch Emergency frequencies">EMERGENCY</button><button id="cogBtn" title="Settings">⚙️</button><button id="meBtn" hidden>You: <b id="meCall"></b><span id="meAdm" hidden style="background:#f59e0b;color:#111;border-radius:6px;padding:0 5px;margin-left:6px;font-size:11px;font-weight:800;vertical-align:middle">ADMIN</span></button></div>
  <div id="hdR" style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px">
  <button id="apMeChip" hidden title="Your APRS status – tap for the APRS tab"></button>
  <button id="distBtn" title="Distance from Redditch centre">
@@ -233,7 +247,8 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  </div>
 </header>
 <div id="updBanner" hidden><b id="updTitle"></b><div class="btns"><button class="btn sm alt" id="updNotes">What's new</button><a class="btn sm" id="updGo">Update</a><button class="btn sm alt" id="updLater">Later</button></div><div id="updBody" class="small mut" hidden style="white-space:pre-wrap;margin-top:8px"></div></div>
-<nav id="tabs">
+<nav id="grpNav"></nav>
+<nav id="tabs" hidden>
 <button data-t="act">Activity</button><button data-t="net">Net</button><button data-t="gb3xo">GB3XO</button><button data-t="rep">UK Repeaters</button><button data-t="fmch">Simplex</button><button data-t="cond">Conditions</button><button data-t="band">Band Plan</button><button data-t="qth">Locator</button><button data-t="qrz">QRZ</button><button data-t="scan">Scanner</button><button data-t="emerg" hidden>Redditch Emergency</button><button data-t="morse">Morse</button><button data-t="ant">Antenna</button><button data-t="exam">Exam</button><button data-t="aprs">APRS</button><button data-t="asl">AllStar</button><button data-t="sat">Satellites</button><button data-t="los">LOS</button><button data-t="sale">For Sale</button><button data-t="ann">Announcements</button><button data-t="set">Settings</button><button data-t="adm" hidden>Admin</button>
 </nav>
 <div id="acBar" hidden><span id="acBarTx"></span><button class="btn sm" id="acBarYes">Yes, show me</button><button class="btn sm alt" id="acBarNo">Not now</button></div>
@@ -262,6 +277,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  </div>
 </div></div>
 <main>
+<div id="subRow" class="subTabs subMain" hidden></div>
 <div id="bcBanner" hidden style="margin:8px 0;padding:10px 12px;border-radius:10px;background:#1e3a5f;border:1px solid #3b82f6;position:relative"><div style="font-weight:800">📢 <span id="bcBFrom"></span></div><div id="bcBText" style="white-space:pre-wrap;margin-top:4px"></div><button id="bcBX" title="Dismiss" style="position:absolute;top:6px;right:8px;background:none;border:0;color:var(--tx);font-size:18px">✕</button></div>
 <div id="distInfo" class="info" hidden></div>
 
@@ -798,6 +814,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 
 
 <section id="set" hidden>
+  <div class="card" id="setAdm" hidden><h2>🛠 Admin</h2><div class="mut small">XMIT ID, message everyone, usage, database allowance, users and PINs.</div><button class="btn" id="setAdmGo" style="margin-top:8px">Open Admin</button></div>
   <div class="card"><h2>🔒 PIN</h2><div class="mut small">Your PIN proves it's you on every phone or computer. Admins can reset it if you forget it – there's no other way to recover it.</div><div id="pinSet" style="margin-top:8px"></div></div>
  <div class="card">
   <h2>Notifications</h2>
@@ -3767,5 +3784,33 @@ var _showTab340=showTab;showTab=function(t){_showTab340(t);if(t=="set"){pinCard(
 var _fbCommit340=fbCommit;fbCommit=function(w,cb){return _fbCommit340(w,function(ok,st){if(!ok&&st==403&&PN.st=="ok"){PN.last=0;setTimeout(function(){pinCheck(true)},200)}cb&&cb.apply(this,arguments)})};
 setTimeout(function(){pinCheck(true)},2500);
 setInterval(function(){if((PN.st=="locked"||PN.st=="none")&&PN.call==pfCall()&&$("callModal").hidden&&$("pinOv").hidden){PN.mode="";pinOv(true,PN.st=="none"?"set":"enter")}},3000);   /* lock screen comes back if dismissed */
+
+/* ===== v3.41 (Pete 29 Nov 06:49): tabs grouped - 6 main tabs, each with sub-tabs (remembers the last one used).
+   Settings opens from the ⚙️ in the header; Admin opens from inside Settings (admins only). The old tab buttons are
+   kept (hidden) so every existing "go to tab" link, notification dot and label still works. ===== */
+var GRP=[{id:"air",l:"📡 On Air",t:["act","net","aprs"]},{id:"freq",l:"📻 Frequencies",t:["gb3xo","rep","fmch","band","scan"]},
+ {id:"tools",l:"🧰 Tools",t:["qth","los","cond","sat","ant"]},{id:"look",l:"🔎 Look up",t:["qrz","asl"]},
+ {id:"learn",l:"🎓 Learn",t:["morse","exam"]},{id:"comm",l:"👥 Community",t:["ann","sale"]}];
+var GRPLAST=loadJSON("grp_last",{});
+function grpOf(t){for(var i=0;i<GRP.length;i++)if(GRP[i].t.indexOf(t)>=0)return GRP[i];return null}
+function tabBtn(t){return document.querySelector('#tabs button[data-t="'+t+'"]')}
+function grpRender(){var g=grpOf(curTab);if(g&&GRPLAST[g.id]!=curTab){GRPLAST[g.id]=curTab;store("grp_last",JSON.stringify(GRPLAST))}
+ $("grpNav").innerHTML=GRP.map(function(x){var dot=x.t.some(function(k){var b=tabBtn(k);return b&&b.querySelector(".dot")});
+  var sp=x.l.indexOf(" ");return'<button data-g="'+x.id+'" class="'+(g&&g.id==x.id?"on":"")+'"><span class="gi">'+x.l.slice(0,sp)+'</span><span class="gl">'+x.l.slice(sp+1)+'</span>'+(dot?'<span class="dot"></span>':'')+'</button>'}).join("");
+ var s=$("subRow");if(!g){s.hidden=true;s.innerHTML=""}else{s.hidden=false;s.innerHTML=g.t.map(function(k){var b=tabBtn(k);return'<button data-st="'+k+'" class="'+(k==curTab?"on":"")+'">'+(b?b.innerHTML:k)+'</button>'}).join("")}
+ $("cogBtn").className=(curTab=="set"||curTab=="adm")?"on":"";
+ var on=$("grpNav").querySelector(".on");if(on&&on.scrollIntoView)try{on.scrollIntoView({inline:"center",block:"nearest"})}catch(e){}}
+$("grpNav").onclick=function(e){var b=e.target.closest("button");if(!b)return;var g=GRP.filter(function(x){return x.id==b.dataset.g})[0];if(!g)return;
+ var last=GRPLAST[g.id];showTab(last&&g.t.indexOf(last)>=0?last:g.t[0])};
+$("subRow").onclick=function(e){var b=e.target.closest("button");if(b&&b.dataset.st)showTab(b.dataset.st)};
+$("cogBtn").onclick=function(){showTab("set")};
+$("setAdmGo").onclick=function(){showTab("adm")};
+setInterval(function(){var a=$("setAdm");if(a)a.hidden=!FB.admin},3000);$("setAdm").hidden=!FB.admin;
+/* swipe left/right moves between the sub-tabs of the current group */
+tabOrder=function(){var g=grpOf(curTab);return g?g.t.slice():[curTab]};
+var _showTab341=showTab;showTab=function(t){_showTab341(t);grpRender()};
+/* keep labels / red dots in step with the (hidden) original buttons */
+try{new MutationObserver(function(){clearTimeout(grpRender.t);grpRender.t=setTimeout(grpRender,50)}).observe($("tabs"),{subtree:true,childList:true,characterData:true,attributes:true})}catch(e){}
+grpRender();
 </script>
 </body></html>
