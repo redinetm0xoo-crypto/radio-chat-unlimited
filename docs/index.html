@@ -4310,5 +4310,23 @@ var _acRender349=acRender;acRender=function(){var r=_acRender349.apply(this,argu
   var row=B[0].parentNode,n=B.length+1,sp=Array.prototype.filter.call(row.querySelectorAll("span"),function(s){return/on here/.test(s.textContent)})[0];
   if(sp)sp.remove();while(row.lastChild&&row.lastChild.nodeType==3&&!row.lastChild.textContent.trim())row.removeChild(row.lastChild);row.insertAdjacentHTML("beforeend",', <b class="acme" style="color:#22c55e">'+esc(m.call||QZ.call||"Me")+'</b> <span class="mut small">· '+n+' on here</span>')})}catch(e){}return r};
 try{acRender()}catch(e){}
+/* v3.49 (Pete 18:55): 🎓 Learn gets a ✕ Cancel button – stops learning and deletes the receptions filed in this
+   learning session (a radio made for it goes too); radios are re-learnt from what's left. */
+XM.learnIds=[];
+(function(){var g=$("xmLrnGo");if(g&&!$("xmLrnX"))g.insertAdjacentHTML("afterend",' <button class="btn sm alt" id="xmLrnX" hidden style="border-color:#ef4444;color:#fca5a5">✕ Cancel</button>')})();
+var _xmLrnGo349=$("xmLrnGo").onclick;$("xmLrnGo").onclick=function(){var was=!!XM.learnR,r=_xmLrnGo349.apply(this,arguments);
+ if(!was&&XM.learnR)XM.learnIds=[];$("xmLrnX").hidden=!XM.learnR;$("xmLrnX").textContent="✕ Cancel";return r};
+var _xmFile349=xmFile;xmFile=function(F,snd){var r=_xmFile349.apply(this,arguments);try{if(XM.learnR&&XM.lastRes&&XM.lastRes.learn&&XM.lastRes.id&&XM.learnIds.indexOf(XM.lastRes.id)<0)XM.learnIds.push(XM.lastRes.id)}catch(e){}return r};
+$("xmLrnX").onclick=function(){var b=this,T=$("xmLrnT"),ids=XM.learnIds.slice(),n=ids.length,box=b.closest(".xmLearn"),g=$("xmLrnGo");
+ var stop=function(){XM.learnR=null;XM.learnName="";XM.learnN=0;XM.learnIds=[];box.classList.remove("on");g.textContent="Start learning";g.disabled=false;$("xmLrnR").disabled=false;$("xmLrnN").disabled=false;b.hidden=true;b.textContent="✕ Cancel";b.disabled=false};
+ if(!n){stop();T.textContent="Learning cancelled – nothing was filed.";xmLrnFill();return}
+ if(b.textContent!="Tap again to cancel"){b.textContent="Tap again to cancel";T.textContent="This deletes the "+n+" reception"+(n==1?"":"s")+" filed while learning"+(" and re-learns the radios from what's left.");return}
+ b.disabled=true;g.disabled=true;XM.learnR=null;T.textContent="Deleting "+n+" reception"+(n==1?"":"s")+"…";
+ fbCommit(ids.map(function(id){return{delete:fbDoc("xmitlog/"+id)}}),function(ok){
+  if(!ok){XM.learnR=null;stop();T.textContent="Couldn't delete them – no connection? Learning stopped; use 🧹 Clear last hour instead.";return}
+  XM.log=XM.log.filter(function(e){return ids.indexOf(e.id)<0});XM.ex=(XM.ex||[]).filter(function(e){return ids.indexOf(e.id)<0});XM.hist={};
+  XM.popQ=(XM.popQ||[]).filter(function(id){return ids.indexOf(id)<0});if(XM.lastRes&&ids.indexOf(XM.lastRes.id)>=0){XM.lastRes=null;$("xmLast").innerHTML="";$("xmPop").hidden=true}
+  stop();T.textContent="Deleted "+n+" reception"+(n==1?"":"s")+". Re-learning the radios…";
+  xmRebuild(T,function(ok2,s){T.textContent="✓ Learning cancelled – "+n+" reception"+(n==1?"":"s")+" deleted"+(ok2&&s.gone?", "+s.gone+" radio removed":"")+".";XM.loadT=0;xmLoad(true);xmTrainSoon(10);xmRender()})})};
 </script>
 </body></html>
