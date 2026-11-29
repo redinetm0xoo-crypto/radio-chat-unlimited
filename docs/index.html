@@ -4548,5 +4548,234 @@ var _losResolve351=losResolve;losResolve=function(q,cb){var Q=String(q||"").trim
  if(e&&!(QZ.call&&b==baseCall(QZ.call)))return cb({lat:+e.lat.toFixed(5),lon:+e.lon.toFixed(5),label:b,src:"shared location ("+lcAgo(e.at)+", about 100 m)"});return _losResolve351.apply(this,arguments)};
 var _showTab351b=showTab;showTab=function(t){_showTab351b.apply(this,arguments);if(t=="los")lcLoad(function(){losUsersFill();try{apLoadFb(losUsersFill)}catch(e){}})};
 if(curTab=="los")lcLoad(losUsersFill);
+/* ===== v3.52 (Pete 29 Nov 19:39-19:53): CAT control - radio in Settings, 📻 CAT control on Activity (shows you on the
+   radio's two receivers / VFOs), "Send to radio" on UK Repeaters, Simplex and GB3XO; repeater pin on the On air map.
+   PC: Chrome / Edge Web Serial. Android app: the app's own USB bridge (rcu:xusb:...) with CP210x / FTDI / CDC set-up here. ===== */
+var CAT_RIGS=[
+ {k:"ftx1",n:"Yaesu FTX-1",p:"y",dual:1,vs:1,baud:38400},{k:"ftdx101",n:"Yaesu FTDX101D / MP",p:"y",dual:1,vs:1,baud:4800},
+ {k:"ftdx10",n:"Yaesu FTDX10",p:"y",vs:1,baud:4800},{k:"ft710",n:"Yaesu FT-710",p:"y",vs:1,baud:4800},
+ {k:"ft991a",n:"Yaesu FT-991 / FT-991A",p:"y",c4fm:1,baud:4800},{k:"ft891",n:"Yaesu FT-891",p:"y",baud:4800},
+ {k:"ic7300",n:"Icom IC-7300",p:"i",addr:0x94,baud:115200},{k:"ic705",n:"Icom IC-705",p:"i",addr:0xA4,baud:115200,dv:1},
+ {k:"ic9700",n:"Icom IC-9700",p:"i",addr:0xA2,baud:115200,dv:1},{k:"ic7610",n:"Icom IC-7610",p:"i",addr:0x98,baud:115200},
+ {k:"ic7100",n:"Icom IC-7100",p:"i",addr:0x88,baud:19200,old:1,dv:1},{k:"ic9100",n:"Icom IC-9100",p:"i",addr:0x7C,baud:19200,old:1},
+ {k:"ts590",n:"Kenwood TS-590S / SG",p:"k",baud:115200},{k:"ts890",n:"Kenwood TS-890S",p:"k",baud:115200},
+ {k:"ts990",n:"Kenwood TS-990S",p:"k",baud:115200},{k:"ts2000",n:"Kenwood TS-2000",p:"k",baud:9600,os:1}];
+var CAT={cfg:loadJSON("cat_cfg",{rig:"",baud:0,addr:"",dev:""}),t:null,on:store("cat_on")=="1",st:{A:null,B:null,sel:"A"},last:0,txt:"",bin:[],
+ ids:{},cand:{},pub:{},busy:false,timer:null,msg:"",icOld:false};
+function catRig(){var k=CAT.cfg.rig;return CAT_RIGS.filter(function(r){return r.k==k})[0]||null}
+function catBaud(){var r=catRig();return+CAT.cfg.baud||(r&&r.baud)||38400}
+function catSave(){store("cat_cfg",JSON.stringify(CAT.cfg))}
+var CAT_TONES=[67.0,69.3,71.9,74.4,77.0,79.7,82.5,85.4,88.5,91.5,94.8,97.4,100.0,103.5,107.2,110.9,114.8,118.8,123.0,127.3,131.8,136.5,141.3,146.2,151.4,156.7,159.8,162.2,165.5,167.9,171.3,173.8,177.3,179.9,183.5,186.2,189.9,192.8,196.6,199.5,203.5,206.5,210.7,218.1,225.7,229.1,233.6,241.8,250.3,254.1];
+
+/* ---------- Settings card ---------- */
+(function(){var a=$("locSrcCard");if(!a||$("catCard"))return;
+ var opts='<option value="">– No radio –</option>'+[["y","Yaesu"],["i","Icom"],["k","Kenwood"]].map(function(g){return'<optgroup label="'+g[1]+'">'+CAT_RIGS.filter(function(r){return r.p==g[0]}).map(function(r){return'<option value="'+r.k+'">'+esc(r.n)+'</option>'}).join("")+'</optgroup>'}).join("");
+ a.insertAdjacentHTML("afterend",'<div class="card" id="catCard"><h2>📻 My radio (CAT control)</h2>'+
+  '<div class="mut small">Connect your radio\'s USB lead so the app can read and set its frequencies (📻 CAT control on Activity, and "Send to radio" on UK Repeaters, Simplex and GB3XO). <b>This setting is for this device only.</b></div>'+
+  '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="small mut" style="flex:2;min-width:200px">Radio<select id="catRig">'+opts+'</select></label>'+
+  '<label class="small mut" style="flex:1;min-width:110px">Speed (CAT rate)<select id="catBaud">'+[4800,9600,19200,38400,57600,115200].map(function(b){return'<option value="'+b+'">'+b+'</option>'}).join("")+'</select></label>'+
+  '<label class="small mut" id="catAddrL" style="flex:1;min-width:110px" hidden>CI-V address<input id="catAddr" maxlength="2" placeholder="94" style="text-transform:uppercase"></label></div>'+
+  '<div id="catDevL" hidden style="margin-top:6px"><label class="small mut">USB device<select id="catDev"></select></label></div>'+
+  '<div class="btns" style="margin-top:8px"><button class="btn sm" id="catConn">🔌 Connect</button><button class="btn sm alt" id="catDisc" hidden>Disconnect</button></div>'+
+  '<div id="catSt" class="small" style="margin-top:6px"></div><div id="catHelp" class="mut small" style="margin-top:6px"></div></div>')})();
+function catHelp(){var r=catRig(),h="";
+ if(IS_APP)h="Android: plug the radio in with a USB-OTG lead, press Connect and allow the app to use it when Android asks.";
+ else if(navigator.serial)h="On a computer in Chrome or Edge: press Connect and pick the radio's port"+(r&&r.p=="y"?" – on Yaesu radios the <b>Enhanced</b> COM port (CAT-1).":".");
+ else h='<span style="color:#f59e0b">This browser can\'t talk to a radio. Use Chrome or Edge on a computer, or the Android app.</span>';
+ if(r&&r.p=="y")h+=" The speed must match the radio's CAT RATE menu"+(r.k=="ftx1"?" (FTX-1: CAT-1 RATE, 38400 as standard).":".");
+ if(r&&r.p=="i")h+=" Set the radio's CI-V USB baud rate to match (or Auto), and CI-V Transceive can stay on.";
+ if(r&&r.p=="k")h+=" The speed must match the radio's USB / COM port speed menu.";
+ $("catHelp").innerHTML=h}
+function catUi(){var r=catRig();$("catRig").value=CAT.cfg.rig||"";$("catBaud").value=String(catBaud());$("catAddrL").hidden=!(r&&r.p=="i");
+ $("catAddr").value=CAT.cfg.addr||(r&&r.addr?r.addr.toString(16).toUpperCase():"");$("catConn").hidden=!r||!!CAT.t;$("catDisc").hidden=!CAT.t;catHelp();catStatus();catBtnDraw();catSendBtns()}
+function catStatus(){var el=$("catSt");if(!el)return;var r=catRig(),s=CAT.st,f=function(x){return x?acFmt(x.f)+" "+(x.m||""):"–"};
+ if(!r){el.innerHTML='<span class="mut">No radio chosen.</span>';return}
+ if(!CAT.t){el.innerHTML='<span class="mut">Not connected.</span>'+(CAT.msg?' <span style="color:#f59e0b">'+esc(CAT.msg)+'</span>':'');return}
+ var ok=Date.now()-CAT.last<6000;
+ el.innerHTML=(ok?'<span style="color:#22c55e">● Connected to '+esc(r.n)+'</span>':'<span style="color:#f59e0b">● Connected, but no answer from the radio yet – check the radio model and speed.</span>')+
+  (s.A?'<div>'+(r.dual?"Main":"VFO A")+': <b>'+f(s.A)+'</b>'+(s.sel=="A"?" (selected)":"")+' · '+(r.dual?"Sub":"VFO B")+': <b>'+f(s.B)+'</b>'+(s.sel=="B"?" (selected)":"")+'</div>':'')+(CAT.msg?'<div style="color:#f59e0b">'+esc(CAT.msg)+'</div>':'')}
+$("catRig").onchange=function(){var r=CAT_RIGS.filter(function(x){return x.k==$("catRig").value})[0];CAT.cfg.rig=this.value;CAT.cfg.baud=r?r.baud:0;CAT.cfg.addr="";catSave();catDisconnect();catUi()};
+$("catBaud").onchange=function(){CAT.cfg.baud=+this.value;catSave();if(CAT.t){catDisconnect();CAT.msg="Speed changed – press Connect again."}catUi()};
+$("catAddr").onchange=function(){CAT.cfg.addr=this.value.replace(/[^0-9A-Fa-f]/g,"").slice(0,2).toUpperCase();catSave();catUi()};
+$("catConn").onclick=function(){catConnect(function(ok){catUi()})};
+$("catDisc").onclick=function(){catSetOn(false);catDisconnect();catUi()};
+
+/* ---------- transports ---------- */
+function catB64(u8){var s="";for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return btoa(s)}
+function catUnB64(s){var b=atob(s||""),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function catTxt(s){var u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return u}
+function catRts(){var r=catRig();return!(r&&r.p=="i")}   /* Yaesu "CAT RTS" and Kenwood want RTS on; Icom both off. DTR always off. */
+/* PC: Web Serial */
+function catWebSerial(pick,cb){var r=catRig();(pick?navigator.serial.requestPort():navigator.serial.getPorts().then(function(L){if(!L.length)throw new Error("none");return L[0]})).then(function(port){
+  return port.open({baudRate:catBaud(),dataBits:8,stopBits:r&&r.p=="y"?2:1,parity:"none",flowControl:"none"}).then(function(){
+   return port.setSignals({dataTerminalReady:false,requestToSend:catRts()}).catch(function(){})}).then(function(){
+   var T={kind:"web",port:port,reader:null,alive:true,
+    write:function(u8){var w=port.writable.getWriter();return w.write(u8).then(function(){w.releaseLock()},function(e){try{w.releaseLock()}catch(x){}throw e})},
+    close:function(){T.alive=false;try{T.reader&&T.reader.cancel()}catch(e){}setTimeout(function(){port.close().catch(function(){})},50)}};
+   (function loop(){if(!T.alive||!port.readable)return;T.reader=port.readable.getReader();(function rd(){T.reader.read().then(function(x){if(x.done){try{T.reader.releaseLock()}catch(e){}return}catIn(x.value);rd()},function(){try{T.reader.releaseLock()}catch(e){}if(T.alive){T.alive=false;catLost("The radio was unplugged or the port closed.")}})})()})();
+   cb(T)})}).catch(function(e){cb(null,e&&e.name=="NotFoundError"?"No port chosen.":(e&&e.message=="none")?"":"Couldn't open the port"+(e&&e.message?" ("+e.message+")":"")+" – is another program (e.g. WSJT-X) using it?")})}
+/* Android app: USB bridge */
+function catX(c){try{return String(prompt("rcu:xusb:"+c)||"")}catch(e){return"err"}}
+function catAndroidList(){var s=catX("list");if(!s||s=="err")return[];return s.split("|").filter(Boolean).map(function(x){var p=x.split(":");return{vid:+p[0],pid:+p[1],n:+p[2],name:p[3],prod:p.slice(4).join(":")||""}})}
+function catAndroid(cb){var L=catAndroidList();if(!L.length)return cb(null,"No USB device found – is the radio plugged in with a USB-OTG lead and switched on?");
+ var d=L.filter(function(x){return x.name==CAT.cfg.dev})[0]||(L.length==1?L[0]:null);
+ if(!d){$("catDevL").hidden=false;$("catDev").innerHTML=L.map(function(x){return'<option value="'+esc(x.name)+'">'+esc((x.prod||"USB device")+" ("+x.vid.toString(16)+":"+x.pid.toString(16)+")")+'</option>'}).join("");
+  $("catDev").onchange=function(){CAT.cfg.dev=this.value;catSave()};CAT.cfg.dev=L[0].name;catSave();return cb(null,"Pick the radio in the USB device list, then press Connect again.")}
+ var chip=d.vid==0x10C4?"cp":d.vid==0x0403?"ftdi":"cdc",ifc=chip=="cdc"&&d.n>=2?1:0;
+ var r=catX("open:"+d.name+"|"+ifc);if(r=="perm")return cb(null,"Allow the app to use the USB device on the pop-up, then press Connect again.");if(r!="ok")return cb(null,"Couldn't open the USB device ("+r+").");
+ CAT.cfg.dev=d.name;catSave();var b=catBaud(),rts=catRts()?1:0,le=function(v,n){var u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=(v>>(8*i))&255;return u},ctl=function(t,q,v,i,u){return catX("ctl:"+t+","+q+","+v+","+i+","+(u?catB64(u):""))};
+ if(chip=="cp"){ctl(0x41,0x00,1,ifc);ctl(0x41,0x1E,0,ifc,le(b,4));ctl(0x41,0x03,catRig()&&catRig().p=="y"?0x0802:0x0800,ifc);ctl(0x41,0x07,0x0300|(rts<<1),ifc)}
+ else if(chip=="ftdi"){ctl(0x40,0,0,0);var d8=Math.round(24000000/b),dv=d8>>3,fr=[0,3,2,4,1,5,6,7][d8&7],enc=dv|(fr<<14);if(dv==1&&fr==0)enc=0;ctl(0x40,3,enc&0xFFFF,(enc>>16)&0xFFFF);ctl(0x40,4,catRig()&&catRig().p=="y"?0x1008:0x0008,0);ctl(0x40,1,0x0300|(rts<<1),0)}
+ else{var lc=le(b,4),u=new Uint8Array(7);u.set(lc,0);u[4]=catRig()&&catRig().p=="y"?2:0;u[5]=0;u[6]=8;ctl(0x21,0x20,0,0,u);ctl(0x21,0x22,rts<<1,0)}
+ var T={kind:"usb",chip:chip,alive:true,write:function(u8){catX("w:"+catB64(u8));return Promise.resolve()},close:function(){T.alive=false;clearInterval(T.iv);catX("close")}};
+ T.iv=setInterval(function(){if(!T.alive)return;for(var k=0;k<4;k++){var s=catX("r");if(s=="noconn"||s=="err"){T.alive=false;clearInterval(T.iv);catLost("The radio was unplugged.");return}if(!s)break;var u=catUnB64(s);
+  if(chip=="ftdi"){var o=[];for(var i=0;i<u.length;i+=64)for(var j=i+2;j<Math.min(i+64,u.length);j++)o.push(u[j]);u=new Uint8Array(o)}if(u.length)catIn(u)}},150);
+ cb(T)}
+
+/* ---------- connect / poll ---------- */
+function catConnect(cb,silent){var r=catRig();if(!r){CAT.msg="Choose your radio in Settings › My radio first.";catStatus();return cb&&cb(false)}if(CAT.t)return cb&&cb(true);
+ var done=function(T,err){if(!T){CAT.msg=err||"";if(!silent)catStatus();return cb&&cb(false)}CAT.t=T;CAT.msg="";CAT.txt="";CAT.bin=[];CAT.last=0;CAT.icOld=!!r.old;catPoll();clearInterval(CAT.timer);CAT.timer=setInterval(catPoll,1000);catUi();cb&&cb(true)};
+ if(IS_APP)return catAndroid(done);
+ if(!navigator.serial){CAT.msg="This browser can't talk to a radio – use Chrome or Edge on a computer, or the Android app.";catStatus();return cb&&cb(false)}
+ catWebSerial(!silent,done)}
+function catDisconnect(){clearInterval(CAT.timer);if(CAT.t){try{CAT.t.close()}catch(e){}}CAT.t=null;CAT.st={A:null,B:null,sel:"A"};catBtnDraw()}
+function catLost(m){CAT.msg=m;var was=CAT.on;catDisconnect();if(was){catSetOn(false);CAT.msg=m+" CAT control is off – your radio's frequencies were taken off air."}try{catUi()}catch(e){}}
+function catDrv(){var r=catRig();return r?(r.p=="y"?CATY:r.p=="i"?CATI:CATK):null}
+function catSend(parts){/* parts: array of Uint8Array, sent one after another 60 ms apart */var T=CAT.t;if(!T)return;var i=0;(function nx(){if(i>=parts.length||!CAT.t)return;T.write(parts[i++]).then(function(){setTimeout(nx,60)},function(){setTimeout(nx,60)})})()}
+function catPoll(){var d=catDrv();if(!d||!CAT.t)return;if(CAT.busy>0){CAT.busy--;return}catSend(d.poll());if(CAT.last&&Date.now()-CAT.last>6000){CAT.msg="No answer from the radio – check the radio model and speed.";catStatus()}}
+function catIn(u8){var d=catDrv();if(!d)return;d.parse(u8)}
+function catGot(){CAT.last=Date.now();if(CAT.msg&&/No answer/.test(CAT.msg))CAT.msg="";catStatus();catBtnDraw();try{catPublish()}catch(e){}}
+
+/* ---------- Yaesu (FTX-1 / FTDX101 / FTDX10 / FT-710 / FT-991A / FT-891) ---------- */
+var CAT_YM={"1":"LSB","2":"USB","3":"CW","4":"FM","5":"AM","6":"RTTY","7":"CW","8":"DATA","9":"RTTY","A":"DATA","B":"FM","C":"DATA","D":"AM","E":"C4FM","F":"DATA","H":"C4FM"};
+var CATY={poll:function(){var r=catRig();return[catTxt("FA;FB;MD0;"+(r.dual?"MD1;":"")+(r.vs?"VS;":""))]},
+ parse:function(u8){for(var i=0;i<u8.length;i++)CAT.txt+=String.fromCharCode(u8[i]);if(CAT.txt.length>2000)CAT.txt=CAT.txt.slice(-500);
+  var m,re=/([A-Z]{2})([0-9A-Z]*);/g,last=0,got=false,s=CAT.st,r=catRig();
+  while(m=re.exec(CAT.txt)){last=re.lastIndex;var c=m[1],p=m[2];
+   if(c=="FA"&&/^\d{8,11}$/.test(p)){s.A=s.A||{};s.A.f=parseInt(p,10)/1e6;got=true}
+   else if(c=="FB"&&/^\d{8,11}$/.test(p)){s.B=s.B||{};s.B.f=parseInt(p,10)/1e6;got=true}
+   else if(c=="MD"&&p.length==2){var side=p[0]=="1"?"B":"A";s[side]=s[side]||{};s[side].m=CAT_YM[p[1]]||("MD"+p[1]);if(!r.dual&&side=="A"){s.B=s.B||{};s.B.m0=s.A.m}got=true}
+   else if(c=="VS"&&/^[01]$/.test(p)){s.sel=p=="1"?"B":"A";got=true}}
+  CAT.txt=CAT.txt.slice(last).replace(/^\?;/,"");if(s.B&&!s.B.m&&s.B.f)s.B.mAuto=acAutoMode(s.B.f);if(got)catGot()},
+ set:function(side,o){var r=catRig(),P=r.dual&&side=="B"?"1":"0",out=[],md=o.mode=="C4FM"&&(r.k=="ftx1"||r.c4fm)?"E":o.mode=="USB"?"2":o.mode=="LSB"?"1":o.mode=="AM"?"5":o.mode=="CW"?"3":"4";
+  var hz=String(Math.round(o.f*1e6));while(hz.length<9)hz="0"+hz;
+  if(!r.dual&&side=="B"&&r.vs)out.push("VS1;");
+  out.push("MD"+P+md+";");out.push((side=="B"?"FB":"FA")+hz+";");
+  if(md=="4"){out.push("OS"+P+(o.shift>0?"1":o.shift<0?"2":"0")+";");var ti=o.tone?CAT_TONES.indexOf(Math.round(o.tone*10)/10):-1;
+   if(ti>=0){out.push("CN"+P+"0"+("00"+ti).slice(-3)+";");out.push("CT"+P+"2;")}else out.push("CT"+P+"0;")}
+  return out.map(catTxt)}};
+
+/* ---------- Icom CI-V (IC-7300 / 705 / 9700 / 7610 / 7100 / 9100) ---------- */
+var CAT_IM={0:"LSB",1:"USB",2:"AM",3:"CW",4:"RTTY",5:"FM",6:"FM",7:"CW",8:"RTTY",0x17:"D-STAR",0x22:"D-STAR"};
+function catIcAddr(){var r=catRig(),a=parseInt(CAT.cfg.addr,16);return a>0&&a<256?a:(r&&r.addr)||0x94}
+function catIc(b){var a=catIcAddr();return new Uint8Array([0xFE,0xFE,a,0xE0].concat(b,[0xFD]))}
+function catBcd(f){var hz=Math.round(f*1e6),o=[];for(var i=0;i<5;i++){var lo=hz%10;hz=Math.floor(hz/10);var hi=hz%10;hz=Math.floor(hz/10);o.push(hi<<4|lo)}return o}
+function catUnBcd(b){var f=0,m=1;for(var i=0;i<b.length;i++){f+=(b[i]&15)*m;m*=10;f+=(b[i]>>4)*m;m*=10}return f/1e6}
+var CATI={poll:function(){return CAT.icOld?[catIc([0x03]),catIc([0x04])]:[catIc([0x25,0x00]),catIc([0x25,0x01]),catIc([0x26,0x00]),catIc([0x26,0x01])]},
+ parse:function(u8){for(var i=0;i<u8.length;i++)CAT.bin.push(u8[i]);if(CAT.bin.length>4000)CAT.bin=CAT.bin.slice(-500);
+  var B=CAT.bin,a=catIcAddr(),s=CAT.st,got=false,k=0;
+  while(true){var st=-1;for(var j=k;j<B.length-1;j++)if(B[j]==0xFE&&B[j+1]==0xFE){st=j;break}if(st<0)break;var en=B.indexOf(0xFD,st);if(en<0)break;
+   var F=B.slice(st+2,en);k=en+1;if(F[0]==0xFE)F=F.slice(1);if(F.length<3||F[0]!=0xE0||F[1]!=a)continue;var c=F[2],d=F.slice(3);
+   if(c==0xFA&&!CAT.icOld&&!s.A){CAT.icOld=true;continue}
+   if((c==0x03||c==0x00)&&d.length>=5){s.A=s.A||{};s.A.f=catUnBcd(d.slice(0,5));got=true}
+   else if((c==0x04||c==0x01)&&d.length>=1){s.A=s.A||{};s.A.m=CAT_IM[d[0]]||"FM";got=true}
+   else if(c==0x25&&d.length>=6){var sd=d[0]?"B":"A";s[sd]=s[sd]||{};s[sd].f=catUnBcd(d.slice(1,6));got=true}
+   else if(c==0x26&&d.length>=2){var sd2=d[0]?"B":"A";s[sd2]=s[sd2]||{};s[sd2].m=(d.length>=3&&d[2]&&(d[1]==0||d[1]==1))?"DATA":(CAT_IM[d[1]]||"FM");got=true}}
+  CAT.bin=B.slice(k);s.sel="A";if(got)catGot()},
+ set:function(side,o){var r=catRig(),out=[],mc=o.mode=="D-STAR"&&r.dv?0x17:o.mode=="USB"?1:o.mode=="LSB"?0:o.mode=="AM"?2:o.mode=="CW"?3:5;
+  if(CAT.icOld){out.push(catIc([0x06,mc,0x01]));out.push(catIc([0x05].concat(catBcd(o.f))))}
+  else{out.push(catIc([0x26,0x00,mc,0x00,0x01]));out.push(catIc([0x25,0x00].concat(catBcd(o.f))))}
+  if(mc==5){out.push(catIc([0x0F,o.shift>0?0x12:o.shift<0?0x11:0x10]));if(o.tone){var t=String(Math.round(o.tone*10));while(t.length<4)t="0"+t;
+   out.push(catIc([0x1B,0x00,0x00,parseInt(t.slice(0,2),16),parseInt(t.slice(2),16)]));out.push(catIc([0x16,0x42,0x01]))}else out.push(catIc([0x16,0x42,0x00]))}
+  return out}};
+
+/* ---------- Kenwood (TS-590 / 890 / 990 / 2000) ---------- */
+var CAT_KM={"1":"LSB","2":"USB","3":"CW","4":"FM","5":"AM","6":"RTTY","7":"CW","9":"RTTY"};
+var CATK={poll:function(){return[catTxt("FA;FB;FR;MD;")]},
+ parse:function(u8){for(var i=0;i<u8.length;i++)CAT.txt+=String.fromCharCode(u8[i]);if(CAT.txt.length>2000)CAT.txt=CAT.txt.slice(-500);
+  var m,re=/([A-Z]{2})([0-9]*);/g,last=0,got=false,s=CAT.st;
+  while(m=re.exec(CAT.txt)){last=re.lastIndex;var c=m[1],p=m[2];
+   if(c=="FA"&&p.length==11){s.A=s.A||{};s.A.f=parseInt(p,10)/1e6;got=true}else if(c=="FB"&&p.length==11){s.B=s.B||{};s.B.f=parseInt(p,10)/1e6;got=true}
+   else if(c=="FR"&&/^[01]$/.test(p)){s.sel=p=="1"?"B":"A";got=true}else if(c=="MD"&&p.length==1){var sd=s.sel||"A";s[sd]=s[sd]||{};s[sd].m=CAT_KM[p]||"FM";got=true}}
+  CAT.txt=CAT.txt.slice(last).replace(/^\?;/,"");if(got)catGot()},
+ set:function(side,o){var r=catRig(),hz=String(Math.round(o.f*1e6));while(hz.length<11)hz="0"+hz;var out=[(side=="B"?"FB":"FA")+hz+";","MD"+(o.mode=="USB"?"2":o.mode=="LSB"?"1":o.mode=="AM"?"5":o.mode=="CW"?"3":"4")+";"];
+  if(r.os)out.push("OS"+(o.shift>0?"1":o.shift<0?"2":"0")+";");return out.map(catTxt)}};
+
+/* ---------- (1) 📻 CAT control on Activity: show me on both receivers / VFOs ---------- */
+(function(){var o=$("acOff");if(o&&!$("acCat"))o.insertAdjacentHTML("afterend",'<button class="btn" id="acCat" title="Show you on air on whatever your radio is tuned to">📻 CAT control</button>')})();
+function catBtnDraw(){var b=$("acCat");if(!b)return;var on=CAT.on&&!!CAT.t;b.style.background=on?"#16a34a":"#475569";b.style.color=on?"#fff":"#e2e8f0";b.style.borderColor=on?"#16a34a":"#475569";
+ b.textContent=on?"📻 CAT control: on":"📻 CAT control";b.title=on?"Following your radio – tap to stop":"Show you on air on whatever your radio is tuned to"}
+function catSetOn(on,keep){CAT.on=on;store("cat_on",on?"1":"0");if(!on&&!keep)catUnpublish();if(!on){CAT.cand={};CAT.pub={}}catBtnDraw()}
+$("acCat").onclick=function(){var msg=$("acMsg");if(CAT.on){catSetOn(false);msg.textContent="✓ CAT control off – your radio's frequencies are taken off air.";return}
+ if(!catRig()){msg.innerHTML='Choose your radio first: <a href="#" id="acCatSet">Settings › My radio</a>.';$("acCatSet").onclick=function(e){e.preventDefault();catGoSettings()};return}
+ msg.textContent="Connecting to your radio…";catConnect(function(ok){if(!ok){msg.textContent=CAT.msg||"Couldn't connect to the radio.";return}catSetOn(true);CAT.cand={};CAT.pub={};msg.textContent="✓ CAT control on – you'll show on air on what your radio is tuned to.";catPublish()})};
+function catGoSettings(){showTab("set");setTimeout(function(){var c=$("catCard");if(c){var y=c.getBoundingClientRect().top+window.scrollY-120;window.scrollTo({top:Math.max(0,y),behavior:"smooth"})}},50)}
+function catSides(){var s=CAT.st,o={};if(s.A&&s.A.f>0)o.A={f:s.A.f,m:s.A.m||acAutoMode(s.A.f)};if(s.B&&s.B.f>0&&!(o.A&&acSame(o.A.f,s.B.f)))o.B={f:s.B.f,m:s.B.m||s.B.m0||acAutoMode(s.B.f)};return o}
+function catPublish(){if(!CAT.on||!CAT.t||!QZ.call||!FB.auth||CAT.pubBusy)return;var S=catSides(),now=Date.now();
+ /* one write at a time; a side's new frequency must be steady for 2.5 s (so spinning the dial doesn't write every step) */
+ ["A","B"].some(function(k){var x=S[k];if(!x){if(CAT.pub[k]){catDrop(k);return true}return false}var key=acFmt(x.f)+" "+String(x.m||"").toUpperCase();
+  if(!CAT.cand[k]||CAT.cand[k].key!=key)CAT.cand[k]={key:key,t:now};
+  if(now-CAT.cand[k].t<2500)return false;var P=CAT.pub[k];
+  if(P&&P.key==key&&now-P.t<60*60e3&&(now-P.t<180e3||acMineOf(AC.list||[]).some(function(d){return d.id==P.id})))return false;
+  catWrite(k,x,key);return true})}
+function catWrite(k,x,key){if(CAT.pubBusy)return;var mine=acMineOf(AC.list||[]),v=x.f,other=k=="A"?"B":"A",oid=CAT.pub[other]&&CAT.pub[other].id,P=CAT.pub[k];
+ var same=mine.filter(function(d){return acSame(acFreqOf(d.freq),v)})[0],id=null,keep=false,dropOld=null;
+ if(same){id=same.id;keep=!!same.reps;if(P&&P.id!=id&&P.id!=oid)dropOld=P.id}
+ else if(P&&mine.some(function(d){return d.id==P.id})&&P.id!=oid)id=P.id;
+ else{var used=mine.map(function(d){return d.id}).concat(oid?[oid]:[]);acSlots().some(function(s){if(used.indexOf(s)<0){id=s;return true}})}
+ if(!id){$("acMsg").textContent="📻 You're already showing "+AC_MAX+" frequencies – take one off (✕) so CAT control can show "+acFmt(v)+".";return}
+ var mode=String(x.m||"FM").toUpperCase().slice(0,12),lab=acName(v).slice(0,40),f=acFmt(v);CAT.pubBusy=true;
+ FB.token(function(t){if(!t){CAT.pubBusy=false;return}
+  fbCommit([{update:{name:fbDoc("activity/"+id),fields:FB.enc({call:QZ.call.slice(0,12),name:(store("my_name")||"").slice(0,60),freq:f,mode:mode,note:"CAT",label:lab})},updateMask:keep?{fieldPaths:["call","name","freq","mode","note","label"]}:undefined,updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok){
+   CAT.pubBusy=false;if(!ok)return;CAT.pub[k]={id:id,key:key,t:Date.now()};if(dropOld)acOffOne(dropOld,function(){});acLoad()})})}
+function catDrop(k){var P=CAT.pub[k];delete CAT.pub[k];if(!P)return;var other=CAT.pub[k=="A"?"B":"A"];if(other&&other.id==P.id)return;acOffOne(P.id,function(){acLoad()})}
+function catUnpublish(){["A","B"].forEach(function(k){if(CAT.pub[k])catDrop(k)})}
+/* keep the button colour right after Activity re-draws */
+var _acRender352=acRender;acRender=function(){var r=_acRender352.apply(this,arguments);try{catBtnDraw()}catch(e){}return r};
+
+/* ---------- (2) Send to radio (UK Repeaters, Simplex, GB3XO) ---------- */
+(function(){if(!$("catToast"))document.body.insertAdjacentHTML("beforeend",'<div id="catToast" hidden style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:70;max-width:92vw;background:#0f172a;border:1px solid #22c55e;color:#e2e8f0;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:14px"></div>')})();
+function catToast(h,warn){var t=$("catToast");t.innerHTML=h;t.style.borderColor=warn?"#f59e0b":"#22c55e";t.hidden=false;clearTimeout(catToast.t);catToast.t=setTimeout(function(){t.hidden=true},9000)}
+$("catToast").onclick=function(){this.hidden=true};
+function catSendTo(o,btn){/* o = {f, mode, shift (MHz, signed), tone (Hz), label, note} */
+ if(!catRig()){catToast('Choose your radio in <a href="#" id="catTs">Settings › My radio</a> first.',1);$("catTs").onclick=function(e){e.preventDefault();$("catToast").hidden=true;catGoSettings()};return}
+ if(btn){btn.disabled=true;setTimeout(function(){btn.disabled=false},1500)}
+ catConnect(function(ok){if(!ok){catToast(esc(CAT.msg||"Couldn't connect to the radio."),1);return}
+  var r=catRig(),side=CAT.st.sel||"A",d=catDrv();CAT.busy=2;catSend(d.set(side,o));CAT.cand={};
+  var parts=[acFmt(o.f)+" "+o.mode];if(o.mode=="FM"&&o.shift)parts.push("shift "+(o.shift>0?"+":"−")+Math.abs(o.shift).toFixed(3)+" MHz");if(o.mode=="FM"&&o.tone)parts.push("CTCSS "+o.tone.toFixed(1)+" Hz");
+  var notes=[];if(o.mode=="FM"&&o.shift&&r.p!="i")notes.push("check your radio's repeater offset is "+Math.abs(o.shift).toFixed(3)+" MHz");if(o.mode=="FM"&&o.shift&&r.p=="i")notes.push("check the radio's offset is "+Math.abs(o.shift).toFixed(3)+" MHz");
+  if(r.p=="k"&&o.tone)notes.push("set the tone ("+o.tone.toFixed(1)+" Hz) on the radio");if(r.p=="k"&&o.shift&&!r.os)notes.push("set the shift on the radio");if(o.note)notes.push(o.note);
+  catToast("📻 Sent"+(o.label?" <b>"+esc(o.label)+"</b>":"")+" to your radio ("+(r.dual?(side=="B"?"Sub":"Main"):(side=="B"?"VFO B":"VFO A"))+"): "+esc(parts.join(", "))+"."+(notes.length?'<div class="small" style="color:#fbbf24;margin-top:4px">'+esc(notes.join("; "))+'.</div>':'')+'<div class="small mut" style="margin-top:4px">Showing you on air on '+esc(acFmt(o.f))+'…</div>',notes.length);
+  acSet(o.f,o.mode=="C4FM"||o.mode=="D-STAR"?o.mode:o.mode,"",function(ok2){var t=$("catToast");if(!t.hidden)t.innerHTML=t.innerHTML.replace(/Showing you on air on [^<]*…/,ok2?"✓ Showing you on air on "+esc(acFmt(o.f))+".":"Couldn't show you on air ("+esc(($("acMsg")||{}).textContent||"")+").")},o.label||undefined)})}
+function catRepeater(r){var digi=!/A/.test(r.modes),mode="FM",note="";
+ if(digi){var rg=catRig();if(/F/.test(r.modes)&&rg&&rg.p=="y"&&(rg.k=="ftx1"||rg.c4fm))mode="C4FM";else if(/D/.test(r.modes)&&rg&&rg.p=="i"&&rg.dv)mode="D-STAR";else note="this is a digital repeater ("+r.modes.split("").map(function(c){return MODES[c]||c}).join(", ")+") – set the mode on the radio"}
+ return{f:+r.tx,mode:mode,shift:r.gw?0:+(r.rx-r.tx).toFixed(4),tone:parseFloat(r.ctcss)||0,label:r.call,note:note}}
+function catSendBtns(){var on=!!catRig();Array.prototype.forEach.call(document.querySelectorAll("[data-cat]"),function(b){b.hidden=!on});var th=document.querySelectorAll(".catTh");for(var i=0;i<th.length;i++)th[i].hidden=!on}
+/* UK repeaters: details under a row, and the map's info box */
+var _rnList352=$("rnList").onclick;$("rnList").onclick=function(e){var b=e.target.closest("[data-cat]");if(b){e.stopPropagation();var r=RP.filter(function(x){return x.id==b.dataset.cat})[0];if(r)catSendTo(catRepeater(r),b);return}
+ var res=_rnList352.apply(this,arguments);try{var row=e.target.closest(".rp"),d=row&&row.querySelector(".rdet");if(d&&!d.hidden){var bt=d.querySelector(".btns");if(bt&&!bt.querySelector("[data-cat]"))bt.insertAdjacentHTML("afterbegin",'<button class="btn sm" data-cat="'+esc(row.dataset.id)+'"'+(catRig()?'':' hidden')+'>📻 Send to radio</button>')}}catch(x){}return res};
+var _rnMapInfo352=rnMapInfo;rnMapInfo=function(id){var r=_rnMapInfo352.apply(this,arguments);try{var p=$("rnMapInfo").querySelector(".post");if(p&&!p.querySelector("[data-cat]"))p.insertAdjacentHTML("beforeend",'<div class="btns" style="margin-top:6px"><button class="btn sm" data-cat="'+esc(String(id))+'"'+(catRig()?'':' hidden')+'>📻 Send to radio</button></div>')}catch(x){}return r};
+$("rnMapInfo").addEventListener("click",function(e){var b=e.target.closest("[data-cat]");if(!b)return;e.stopPropagation();var r=RP.filter(function(x){return x.id==b.dataset.cat})[0];if(r)catSendTo(catRepeater(r),b)},true);
+/* Simplex: a 📻 button on every channel */
+function catFmRows(){["fmVhf","fmUhf"].forEach(function(id){var tb=$(id);if(!tb)return;var th=tb.closest("table").querySelector("thead tr");if(th&&!th.querySelector(".catTh"))th.insertAdjacentHTML("beforeend",'<th class="catTh"'+(catRig()?'':' hidden')+'>Radio</th>');
+ Array.prototype.forEach.call(tb.querySelectorAll("tr"),function(tr){if(tr.querySelector("[data-cat]"))return;var f=tr.querySelector(".f"),v=f&&acCell(f);if(v==null)return;
+  tr.insertAdjacentHTML("beforeend",'<td><button class="btn sm alt" data-cat="fm" data-catf="'+v+'" title="Send to radio"'+(catRig()?'':' hidden')+'>📻 Send</button></td>')})})}
+["fmVhf","fmUhf"].forEach(function(id){var tb=$(id);if(!tb)return;new MutationObserver(function(){catFmRows()}).observe(tb,{childList:true});
+ tb.addEventListener("click",function(e){var b=e.target.closest("[data-cat]");if(!b)return;e.stopPropagation();e.preventDefault();var v=+b.dataset.catf,lab=fmChan(v);catSendTo({f:v,mode:"FM",shift:0,tone:0,label:lab||""},b)},true)});
+catFmRows();
+/* GB3XO */
+(function(){var c=$("xoAirCard");if(c&&!$("xoCat"))c.insertAdjacentHTML("beforeend",'<div class="btns" style="margin-top:8px"><button class="btn" id="xoCat" data-cat="xo"'+(catRig()?'':' hidden')+'>📻 Send to radio</button></div><div class="mut small">Sets your radio to GB3XO: '+esc(String(+GB3XO.downlink))+' FM, shift '+esc(GB3XO.offset)+', CTCSS '+esc(GB3XO.ctcss)+' – and shows you on air on it.</div>')})();
+$("xoCat").onclick=function(){catSendTo({f:+GB3XO.downlink,mode:"FM",shift:+(parseFloat(GB3XO.uplink)-parseFloat(GB3XO.downlink)).toFixed(4),tone:parseFloat(GB3XO.ctcss)||0,label:"GB3XO"},this)};
+/* re-open the radio when the page loads, if CAT control was on (PC: a port this browser was already allowed to use; Android: only if already allowed) */
+var _showTab352=showTab;showTab=function(t){_showTab352.apply(this,arguments);if(t=="set")catUi()};
+catUi();
+if(CAT.on&&catRig()){CAT.on=false;setTimeout(function(){if(IS_APP){var L=catAndroidList();if(!L.length){store("cat_on","0");return}}
+ catConnect(function(ok){if(ok){catSetOn(true);catPublish()}else store("cat_on","0");catBtnDraw()},true)},2500)}
+
+/* ---------- v3.52 item 1: On air map on a repeater frequency also shows the repeater ---------- */
+function acRptAt(v){if(v==null||!window.RP)return null;var p=lastPos||REDDITCH,best=null,bd=1e9;RP.forEach(function(r){if(acSame(v,+r.tx)&&r.lat){var d=miles(p.lat,p.lon,+r.lat,+r.lon);if(d<bd){bd=d;best=r}}});return best&&bd<80&&!best.gw?best:null}
+acMapFill=function(el,k){var box=el.querySelector(".acMapW");if(!box)return;var r=lmPoints(acBoxList(el)),mp=box.querySelector(".acMap"),fq=el.querySelector(".fq"),v=fq&&acFreqOf(fq.textContent),rp=acRptAt(v);
+ if(rp)r.P.push({lat:+rp.lat,lon:+rp.lon,label:"📡 "+rp.call,tip:"Repeater "+rp.call+" ("+(rp.town||"")+")"+(rp.approx?" – approximate":""),col:"#a855f7",fg:"#fff"});
+ lmDraw(mp,r.P,!!mp._lm);box.querySelector(".acMapU").textContent=r.U.length?"Location unknown: "+r.U.join(", ")+" (not sharing their location and not on APRS).":""};
 </script>
 </body></html>
