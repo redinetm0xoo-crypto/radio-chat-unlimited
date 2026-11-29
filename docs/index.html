@@ -4328,5 +4328,88 @@ $("xmLrnX").onclick=function(){var b=this,T=$("xmLrnT"),ids=XM.learnIds.slice(),
   XM.popQ=(XM.popQ||[]).filter(function(id){return ids.indexOf(id)<0});if(XM.lastRes&&ids.indexOf(XM.lastRes.id)>=0){XM.lastRes=null;$("xmLast").innerHTML="";$("xmPop").hidden=true}
   stop();T.textContent="Deleted "+n+" reception"+(n==1?"":"s")+". Re-learning the radios…";
   xmRebuild(T,function(ok2,s){T.textContent="✓ Learning cancelled – "+n+" reception"+(n==1?"":"s")+" deleted"+(ok2&&s.gone?", "+s.gone+" radio removed":"")+".";XM.loadT=0;xmLoad(true);xmTrainSoon(10);xmRender()})})};
+/* v3.50 (Pete 19:01): Settings › My location – choose where your location comes from (phone, GPS, your APRS
+   position, typed latitude/longitude or locator, or a spot picked on a map). Tapping the distance (top right) opens it. */
+var LS={pos:null,src:store("loc_src")||"dev",fix:loadJSON("loc_fix",null),grid:store("loc_grid")||"",gl:+(store("loc_gl")||6),msg:""};
+var LS_NAMES={dev:"Phone location",gps:"GPS",aprs:"My APRS position",grid:"My grid square",fix:"Typed position",map:"Picked on the map"};
+(function(){var pin=$("pinSet"),card=pin&&pin.closest(".card");if(!card||$("locSrcCard"))return;
+ card.insertAdjacentHTML("afterend",'<div class="card" id="locSrcCard"><h2>📍 My location</h2>'+
+  '<div class="mut small">Where your location comes from – used for the distance at the top, Locator, repeaters near you, APRS nearby and LOS.</div>'+
+  '<select id="locSrc" style="margin-top:8px"><option value="dev">Phone location (Wi-Fi / mobile network – quick, saves battery)</option><option value="gps">GPS (most accurate, uses more battery)</option><option value="aprs">My APRS position (last one heard)</option><option value="grid">My grid square (locator)</option><option value="fix">Type latitude / longitude</option><option value="map">Pick it on a map</option></select>'+
+  '<div id="locFixBox" hidden style="margin-top:8px"><div class="row" style="gap:6px;flex-wrap:wrap"><input id="locLat" inputmode="decimal" placeholder="Latitude e.g. 52.30690" style="flex:1;min-width:130px"><input id="locLon" inputmode="decimal" placeholder="Longitude e.g. -1.94154" style="flex:1;min-width:130px"></div>'+
+  '<button class="btn sm" id="locFixGo" style="margin-top:6px">Save</button></div>'+
+  '<div id="locGridBox" hidden style="margin-top:8px"><div class="mut small">Tap your square – tap one at the edge to move across. Your position is taken as the middle of the square.</div><div class="btns" style="margin-top:6px"><button class="btn sm alt" data-gl="4">Square (e.g. IO92)</button><button class="btn sm" data-gl="6">Sub-square (e.g. IO92AH)</button></div><div id="locGridPick" class="lgrid" style="margin-top:6px"></div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input id="locMh" maxlength="6" placeholder="Or type it, e.g. IO92AH" style="flex:1;min-width:130px;text-transform:uppercase"><button class="btn sm" id="locMhGo">Use</button></div></div>'+
+  '<div id="locPickBox" hidden style="margin-top:8px"><div class="mut small">Drag to move the map, tap to put your pin there. It saves straight away.</div>'+
+  '<div id="locPick" style="position:relative;height:300px;overflow:hidden;border-radius:10px;margin-top:6px;background:#0b1424;touch-action:none;cursor:crosshair"><div class="lpT"></div>'+
+  '<span class="lpPin" style="position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;background:#ef4444;border:2px solid #fff;border-radius:50%;pointer-events:none"></span>'+
+  '<div style="position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:4px"><button class="btn sm alt" data-lz="1">+</button><button class="btn sm alt" data-lz="-1">−</button></div>'+
+  '<div style="position:absolute;left:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.7);color:#111;padding:0 3px;border-radius:3px">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></div></div></div>'+
+  '<div id="locSrcSt" class="small" style="margin-top:8px"></div></div>')})();
+function locSrcUi(){var s=LS.src;$("locSrc").value=s;$("locFixBox").hidden=s!="fix";$("locPickBox").hidden=s!="map";$("locGridBox").hidden=s!="grid";if(s=="grid")lgDraw();
+ var q=LS.fix||lastPos;if(s=="fix"&&q&&!$("locLat").value){$("locLat").value=q.lat.toFixed(5);$("locLon").value=q.lon.toFixed(5)}
+ if(s=="map"&&$("set")&&!$("set").hidden)setTimeout(lpDraw,0);locSrcSt()}
+function locSrcSt(){var el=$("locSrcSt");if(!el)return;var P=lastPos;
+ el.innerHTML=LS.msg?LS.msg:P&&(P.src==LS.src||!P.src&&LS.src=="dev")?'<span style="color:#22c55e">✓ Using '+esc(LS_NAMES[LS.src])+'</span>: '+maiden(P.lat,P.lon,6)+' ('+P.lat.toFixed(5)+', '+P.lon.toFixed(5)+')'+(P.acc?' · accurate to about '+(P.acc<1000?Math.round(P.acc)+' m':(P.acc/1000).toFixed(1)+' km'):'')+(P.note?' · '+esc(P.note):''):'<span class="mut">'+esc(distState||"Finding your location…")+'</span>'}
+function locSetPos(lat,lon,acc,note){lastPos=LS.pos={lat:+lat,lon:+lon,acc:acc||null,src:LS.src,note:note||""};LS.msg="";
+ var m=miles(REDDITCH.lat,REDDITCH.lon,lastPos.lat,lastPos.lon);LS.own=1;setDist(m<10?m.toFixed(1):Math.round(m).toLocaleString(),null,lastPos.acc);LS.own=0;
+ distState="Straight-line distance from Redditch town centre: "+(m<10?m.toFixed(1):Math.round(m))+" miles. Location from: "+LS_NAMES[LS.src]+".";
+ try{if(curTab=="rep"&&repView=="near")rnRender(true)}catch(e){}locSrcSt()}
+function locFail(msg){LS.msg='<span style="color:#f59e0b">'+esc(msg)+'</span>';if(!lastPos||lastPos.src!=LS.src){lastPos=LS.pos=null;LS.own=1;setDist(null,msg);LS.own=0}locSrcSt()}
+/* ignore late answers from the old (phone-location) code when another source is chosen */
+var _setDist350=setDist;setDist=function(){if(LS.src!="dev"&&!LS.own){lastPos=LS.pos||null;return}return _setDist350.apply(this,arguments)};
+locate=function(){var s=LS.src;
+ if(s=="grid"){if(LS.grid){var b=mhBox(LS.grid);return locSetPos((b.s+b.n)/2,(b.w+b.e)/2,null,"middle of "+LS.grid)}return locFail("Tap your grid square, or type it.")}
+ if(s=="fix"||s=="map"){if(LS.fix)return locSetPos(LS.fix.lat,LS.fix.lon,null,s=="fix"?"typed in":"picked on the map");return locFail(s=="fix"?"Type your latitude and longitude and press Save.":"Tap the map to put your pin where you are.")}
+ if(s=="aprs"){var go=function(){var c=QZ.call?baseCall(QZ.call):"",p=c&&AP.pos&&AP.pos[c];
+   if(p&&isFinite(p.lat)){var ago=p.t?Math.round((Date.now()/1000-p.t)/3600):0;return locSetPos(p.lat,p.lng,null,(p.n||c)+(p.t?", heard "+(ago<1?"in the last hour":ago<48?ago+" h ago":Math.round(ago/24)+" days ago"):""))}
+   locFail(c?"No APRS position for "+c+" yet – it shows once your callsign (or an SSID of it) has been heard on APRS.":"Set your callsign first – your APRS position is looked up from it.")};
+  try{apLoadFb(go)}catch(e){go()}return}
+ if(!navigator.geolocation)return locFail("Location not available on this device.");
+ navigator.geolocation.getCurrentPosition(function(p){if(LS.src!=s)return;locSetPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy,"")},
+  function(e){if(LS.src!=s)return;locFail(e.code==1?(WEB?"Location permission is off – allow location for this site (padlock icon by the address) and reload.":"Location permission is off. Allow location for this app in Android Settings › Apps › Radio Chat Unlimited › Permissions."):s=="gps"?"Couldn't get a GPS fix yet – make sure Location is on; GPS works best outdoors or by a window.":"Couldn't get your location yet – make sure Location is on.")},
+  s=="gps"?{enableHighAccuracy:true,timeout:30000,maximumAge:10000}:{enableHighAccuracy:false,timeout:20000,maximumAge:60000})};
+$("locSrc").onchange=function(){var was=lastPos;LS.src=this.value;if(LS.src=="grid"&&!LS.grid&&was){LS.grid=maiden(was.lat,was.lon,LS.gl).toUpperCase();store("loc_grid",LS.grid);LG.c=null}store("loc_src",LS.src);LS.msg="";if(LS.src=="map"&&!LS.fix&&lastPos)LP.c={lat:lastPos.lat,lon:lastPos.lon};locSrcUi();locate()};
+$("locFixGo").onclick=function(){var la=parseFloat(String($("locLat").value).replace(",",".")),lo=parseFloat(String($("locLon").value).replace(",","."));
+ if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180){LS.msg='<span style="color:#f59e0b">Latitude must be −90 to 90 and longitude −180 to 180 (west is minus, e.g. −1.94).</span>';return locSrcSt()}
+ LS.fix={lat:+la.toFixed(5),lon:+lo.toFixed(5)};store("loc_fix",JSON.stringify(LS.fix));$("locLat").value=LS.fix.lat.toFixed(5);$("locLon").value=LS.fix.lon.toFixed(5);locate()};
+/* grid-square picker: 3×3 around the chosen (or current) square; tap the middle to choose, an edge one to move */
+var LG={c:null};
+function lgDraw(){var el=$("locGridPick");if(!el)return;var n=LS.gl;
+ Array.prototype.forEach.call(document.querySelectorAll("#locGridBox [data-gl]"),function(b){b.className="btn sm"+(+b.dataset.gl==n?"":" alt")});
+ if(!LG.c||LG.c.length!=n){var q=LS.grid?mhBox(LS.grid):null,P=q?{lat:(q.s+q.n)/2,lon:(q.w+q.e)/2}:(lastPos||REDDITCH);LG.c=maiden(P.lat,P.lon,n).toUpperCase()}
+ var c=mhBox(LG.c),w=c.e-c.w,hh=c.n-c.s,cx=(c.w+c.e)/2,cy=(c.s+c.n)/2,h="";
+ [1,0,-1].forEach(function(dy){[-1,0,1].forEach(function(dx){var la=cy+dy*hh,lo=cx+dx*w;lo=((lo+180)%360+360)%360-180;if(la<=-90||la>=90){h+="<div></div>";return}
+  var t=maiden(la,lo,n).toUpperCase(),on=t==LS.grid;h+='<div data-sq="'+t+'"'+(!dx&&!dy?' class="me"':'')+' style="cursor:pointer;'+(on?'background:#22c55e;color:#111;':'')+'">'+(n==6?t.slice(0,4)+t.slice(4).toLowerCase():t)+(on?' ✓':'')+'</div>'})});
+ el.innerHTML=h}
+function lgUse(t){LS.grid=t;store("loc_grid",t);LG.c=t;lgDraw();locate()}
+$("locGridPick").onclick=function(e){var d=e.target.closest("[data-sq]");if(!d)return;var t=d.dataset.sq;lgUse(t)};
+Array.prototype.forEach.call(document.querySelectorAll("#locGridBox [data-gl]"),function(b){b.onclick=function(){LS.gl=+b.dataset.gl;store("loc_gl",String(LS.gl));LG.c=null;lgDraw()}});
+$("locMhGo").onclick=function(){var t=$("locMh").value.trim().toUpperCase();
+ if(!/^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(t)){LS.msg='<span style="color:#f59e0b">That locator doesn\'t look right – e.g. IO92 or IO92AH.</span>';return locSrcSt()}
+ $("locMh").value="";LS.gl=t.length;store("loc_gl",String(LS.gl));lgUse(t)};
+/* map picker */
+var LP={z:13,c:null};
+function lpDraw(){var el=$("locPick");if(!el||$("locPickBox").hidden)return;var W=el.offsetWidth||340,H=el.offsetHeight||300;
+ if(!LP.c){var q=LS.fix||lastPos||REDDITCH;LP.c={lat:q.lat,lon:q.lon}}
+ var z=LP.z,N=Math.pow(2,z),ctr=mPx(LP.c.lat,LP.c.lon,z),x0=ctr.x-W/2,y0=ctr.y-H/2,h="";
+ for(var tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++)for(var ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++){if(ty<0||ty>=N)continue;
+  h+='<img alt="" draggable="false" src="https://tile.openstreetmap.org/'+z+'/'+((tx%N+N)%N)+'/'+ty+'.png" style="position:absolute;width:256px;height:256px;max-width:none;left:'+Math.round(tx*256-x0)+'px;top:'+Math.round(ty*256-y0)+'px">'}
+ el.querySelector(".lpT").innerHTML=h;var pin=el.querySelector(".lpPin");
+ if(LS.fix){var p=mPx(LS.fix.lat,LS.fix.lon,z);pin.hidden=false;pin.style.left=(p.x-x0)+"px";pin.style.top=(p.y-y0)+"px"}else pin.hidden=true}
+(function(){var el=$("locPick"),st=null,raf=0;
+ function xy(e){var r=el.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+ el.addEventListener("pointerdown",function(e){if(e.target.closest("[data-lz]"))return;var q=xy(e);st={x:q.x,y:q.y,c:LP.c,moved:false};try{el.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+ el.addEventListener("pointermove",function(e){if(!st)return;var q=xy(e);if(Math.abs(q.x-st.x)+Math.abs(q.y-st.y)>5)st.moved=true;if(!st.moved)return;
+  var c=mPx(st.c.lat,st.c.lon,LP.z);LP.c=losLL(c.x-(q.x-st.x),c.y-(q.y-st.y),LP.z);if(!raf)raf=requestAnimationFrame(function(){raf=0;lpDraw()})});
+ function end(e){if(!st)return;var s=st;st=null;if(s.moved)return;var W=el.offsetWidth,H=el.offsetHeight,c=mPx(LP.c.lat,LP.c.lon,LP.z),ll=losLL(c.x-W/2+s.x,c.y-H/2+s.y,LP.z);
+  LS.fix={lat:+ll.lat.toFixed(5),lon:+ll.lon.toFixed(5)};store("loc_fix",JSON.stringify(LS.fix));lpDraw();locate()}
+ el.addEventListener("pointerup",end);el.addEventListener("pointercancel",function(){st=null});
+ Array.prototype.forEach.call(el.querySelectorAll("[data-lz]"),function(b){b.onclick=function(e){e.stopPropagation();LP.z=Math.max(5,Math.min(18,LP.z+(+b.dataset.lz)));lpDraw()}})})();
+/* tapping the distance (top right) opens this setting; tapping the locator still opens Locator */
+$("distBtn").onclick=function(){$("distInfo").hidden=true;showTab("set");var c=$("locSrcCard");if(!c)return;
+ setTimeout(function(){var y=c.getBoundingClientRect().top+window.scrollY-120;window.scrollTo({top:Math.max(0,y),behavior:"smooth"});c.style.boxShadow="0 0 0 2px #f5a524";setTimeout(function(){c.style.boxShadow=""},1800)},50)};
+$("distBtn").title="Your location – tap to choose where it comes from";
+var _showTab350=showTab;showTab=function(t){_showTab350.apply(this,arguments);if(t=="set")locSrcUi()};
+locSrcUi();if(LS.src!="dev")locate();
 </script>
 </body></html>
