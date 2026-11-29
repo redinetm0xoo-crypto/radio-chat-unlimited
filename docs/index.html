@@ -4812,5 +4812,48 @@ var _xmUi357=xmUi;xmUi=function(){var r=_xmUi357.apply(this,arguments);try{if(xm
   if(catTxLive()&&CAT.tx)el.innerHTML='<b style="color:#f59e0b">📡 You\'re transmitting</b> <span class="mut small">(your radio says so over CAT) – not logged</span>';
   var n=$("xmCatNote");if(!n){el.insertAdjacentHTML("afterend",'<div id="xmCatNote" class="small mut"></div>');n=$("xmCatNote")}
   n.innerHTML=catTxLive()?'📻 CAT connected – your own transmissions are recognised from the radio and not logged.':'📻 Connect your radio in Settings › My radio so your own transmissions are recognised and not logged.'}}catch(e){}return r};
+
+/* ===== v3.58 (Pete 29 Nov 21:43): admins only - XMIT ID on the On Air tab.
+   While an admin has XMIT ID listening, "👂 XMIT ID" shows next to their callsign in the On Air box for the
+   frequency they're on, plus the last radio XMIT ID matched there (radio, callsign if known, match %, how long ago).
+   Kept in xmon/<device uid> - admins only (database rules). Written on start/stop, on each match, when the
+   frequency changes and every 5 min while listening (so a closed browser drops off after 12 min).
+   Read only while the Activity tab is on screen, at most every 20 s. ===== */
+var XO={list:[],readT:0,busy:false,sent:null,sentT:0,m:{rad:"",rcall:"",pct:"",mt:""}};
+function xoFreq(){try{if(CAT.t&&Date.now()-CAT.last<5000){var S=catSides(),x=S.A||S.B;if(x)return acFmt(x.f)}}catch(e){}
+ var M=acMineOf(AC.list||[]);if(M.length==1){var v=acFreqOf(M[0].freq);if(v!=null)return acFmt(v)}return""}
+function xoRadCall(rid){var L=(XM.log||[]).slice();for(var k in XM.hist)L=L.concat((XM.hist[k]&&XM.hist[k].rows)||[]);
+ var c=L.filter(function(e){return e&&e.radio==rid&&e.call}).sort(function(a,b){return String(a.at)<String(b.at)?1:-1})[0];return c?String(c.call).toUpperCase().slice(0,12):""}
+function xoWrite(force){if(!FB.admin||!QZ.call||!FB.auth||XO.busy)return;var on=XM.on?"1":"0",f=on=="1"?xoFreq():"",key=on+"|"+f+"|"+XO.m.mt,now=Date.now();
+ if(!force&&XO.sent==key&&(on=="0"||now-XO.sentT<5*60e3))return;
+ if(XO.sent==null&&on=="0"&&!force)return;   /* never listened on this device since it opened - nothing to say */
+ var me=pfS(QZ.call,12),o={call:me,freq:f.slice(0,20),on:on,rad:pfS(XO.m.rad,40),rcall:pfS(XO.m.rcall,12),pct:String(XO.m.pct).slice(0,4),mt:String(XO.m.mt).slice(0,30)};
+ XO.busy=true;FB.token(function(t){if(!t){XO.busy=false;return}
+  fbCommit([{update:{name:fbDoc("xmon/"+FB.auth.uid),fields:FB.enc(o)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok){XO.busy=false;
+   if(ok){XO.sent=key;XO.sentT=Date.now();o.id=FB.auth.uid;o.at=new Date().toISOString();XO.list=XO.list.filter(function(x){return x.id!=o.id});XO.list.push(o);if(curTab=="act")xoDeco()}})})}
+var _xoOn=false;
+setInterval(function(){if(!FB.admin)return;if(XM.on!=_xoOn){_xoOn=XM.on;if(XM.on)XO.m={rad:"",rcall:"",pct:"",mt:""};xoWrite(true);return}if(XM.on)xoWrite(false)},15000);
+var _xmFile358=xmFile;xmFile=function(){var r0=XM.lastRes,ret=_xmFile358.apply(this,arguments),R=XM.lastRes;
+ if(R&&R!==r0&&!R.learn&&R.rad){XO.m={rad:(R.newR?"🆕 ":"")+R.rad.label,rcall:xoRadCall(R.rad.id),pct:R.newR?"":String(xmSim(R.d)),mt:new Date().toISOString()};_xoOn=XM.on;xoWrite(true)}return ret};
+function xoLive(){return XO.list.filter(function(x){return x.on=="1"&&x.call&&x.at&&Date.now()-new Date(x.at)<12*60e3})}
+function xoLoad(){if(!FB.admin||curTab!="act"||document.hidden||Date.now()-XO.readT<20000)return;XO.readT=Date.now();
+ FB.token(function(t){if(!t)return;FB.json(FB.base+"/xmon?pageSize=50&key="+FB.key,{headers:{Authorization:"Bearer "+t},cache:"no-store"},function(ok,j){
+  if(!ok)return;XO.list=((j&&j.documents)||[]).map(FB.dec).map(function(d){d.id=String(d.id||"").split("/").pop();return d});if(curTab=="act")xoDeco()})})}
+function xoDeco(){var box=$("acNow");if(!box)return;Array.prototype.forEach.call(box.querySelectorAll(".xob,.xol"),function(e){e.remove()});if(!FB.admin)return;
+ var L=xoLive();if(!L.length)return;
+ Array.prototype.forEach.call(box.querySelectorAll(".post"),function(p){var fq=p.querySelector(".fq"),n=fq&&parseFloat(fq.textContent);if(!(n>0))return;var v=acFreqOf(String(n));
+  var cs=Array.prototype.slice.call(p.querySelectorAll("b.accall,b.acme"));
+  var here=L.filter(function(x){return x.freq?acSame(acFreqOf(x.freq),v):cs.some(function(b){return b.textContent.trim().toUpperCase()==x.call})});if(!here.length)return;
+  var away=[];here.forEach(function(x){var b=cs.filter(function(b){return b.textContent.trim().toUpperCase()==x.call})[0];
+   if(b)b.insertAdjacentHTML("afterend",' <span class="xob" title="Listening with XMIT ID">👂 XMIT ID</span>');else away.push(x.call)});
+  var best=here.filter(function(x){return x.rad&&x.mt}).sort(function(a,b){return a.mt<b.mt?1:-1})[0],h="";
+  if(best){var lab=String(best.rad),rc=best.rcall&&lab.toUpperCase().indexOf(String(best.rcall).toUpperCase())<0?" ("+best.rcall+")":"";
+   h+='🎙 Best match: <b>'+esc(lab)+'</b>'+esc(rc)+(best.pct?' '+esc(best.pct)+'%':'')+' · '+esc(adAgo(best.mt))+(here.length>1?' · heard by '+esc(best.call):'')}
+  if(away.length)h+=(h?'<br>':'')+'👂 '+esc(away.join(", "))+' listening with XMIT ID';
+  if(h){var by=p.querySelector(".by"),d='<div class="small xol">'+h+'</div>';if(by)by.insertAdjacentHTML("beforebegin",d);else p.insertAdjacentHTML("beforeend",d)}})}
+var _acGroupRender358=acGroupRender;acGroupRender=function(){var r=_acGroupRender358.apply(this,arguments);try{xoDeco()}catch(e){}return r};
+var _acRender358=acRender;acRender=function(){var r=_acRender358.apply(this,arguments);try{xoDeco()}catch(e){}return r};
+var _acLoad358=acLoad;acLoad=function(){var r=_acLoad358.apply(this,arguments);xoLoad();return r};
+(function(){var st=document.createElement("style");st.textContent=".xob{background:#1e3a5f;color:#93c5fd;border-radius:6px;padding:0 5px;font-size:11px;font-weight:700;white-space:nowrap}.xol{color:#93c5fd;margin-top:3px}";document.head.appendChild(st)})();
 </script>
 </body></html>
