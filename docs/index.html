@@ -4294,5 +4294,14 @@ var _xmUi347=xmUi;xmUi=function(){var r=_xmUi347.apply(this,arguments);try{if(xm
 var _xmRender347=xmRender;xmRender=function(){_xmRender347.apply(this,arguments);try{xmLrnFill();xmBig();xmModelRender()}catch(e){}};
 var _admSub347=admSub;admSub=function(s){_admSub347(s);if(s=="xmit")xmExLoad()};
 var _xmLoad347=xmLoad;xmLoad=function(force){_xmLoad347.apply(this,arguments);xmExLoad(force)};
+/* v3.48 (Pete 18:37): if I'm already on a frequency, its "Join them on …" button becomes "Off air on …"
+   (takes off only my listing on that frequency). */
+var _acRender348=acRender;acRender=function(){var r=_acRender348.apply(this,arguments);try{var M=acMineOf(AC.list||[]);
+ Array.prototype.forEach.call(document.querySelectorAll("#acNow [data-join]"),function(b){var v=acFreqOf(b.dataset.join),m=M.filter(function(d){return acSame(acFreqOf(d.freq),v)})[0];if(!m)return;
+  b.removeAttribute("data-join");b.setAttribute("data-acoffj",m.id);b.textContent="Off air on "+acFmt(b.dataset.joinf||m.freq);b.style.borderColor="#ef4444";b.style.color="#fca5a5"})}catch(e){}return r};
+$("acNow").addEventListener("click",function(e){var b=e.target.closest("[data-acoffj]");if(!b)return;e.stopPropagation();var id=b.getAttribute("data-acoffj");b.disabled=true;b.textContent="Going off air…";
+ FB.token(function(t){if(!t){b.disabled=false;b.textContent="No connection – try again";return}acOffOne(id,function(ok){if(!ok){b.disabled=false;b.textContent="Couldn't – try again";return}
+  try{AC.list=(AC.list||[]).filter(function(d){return d.id!=id});acRender()}catch(x){}acLoad()})})},true);
+try{acRender()}catch(e){}
 </script>
 </body></html>
