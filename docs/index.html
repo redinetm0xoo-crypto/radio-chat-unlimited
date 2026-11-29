@@ -209,6 +209,14 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 .subTabs button.on{background:var(--acc);border-color:var(--acc);color:#111}
 #emHdr{margin-left:8px;background:#dc2626;color:#fff;border:0;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;letter-spacing:.5px;vertical-align:middle;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
 #emHdr.on{box-shadow:0 0 0 2px #fff}
+
+/* v3.40 PIN */
+#pinOv{position:fixed;inset:0;z-index:100000;background:rgba(5,10,20,.97);display:flex;align-items:center;justify-content:center;padding:16px}
+#pinOv[hidden]{display:none}
+.pinCard{max-width:380px;width:100%}.pinCard input{width:100%;box-sizing:border-box;margin:10px 0 0;font-size:22px;letter-spacing:6px;text-align:center}
+.pinCard .btn{margin-top:12px}body.pinLock{overflow:hidden}
+.pinRow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0}.pinRow input{width:100%;box-sizing:border-box}
+@media(max-width:520px){.pinRow{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header>
@@ -236,6 +244,11 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
  <div id="admMsg" class="small" style="margin-top:6px"></div>
  <div class="btns"><button class="btn" id="admGo">Sign in</button><button class="btn alt" id="admSkip">Skip</button></div>
 </div></div>
+<div id="pinOv" hidden><div class="card pinCard"><h2 id="pinT" style="margin-top:0"></h2><div id="pinD" class="mut small"></div>
+ <input id="pinA" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="PIN (4–6 digits)">
+ <input id="pinB" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="Type the PIN again" hidden>
+ <button class="btn" id="pinGo" style="width:100%">OK</button><div id="pinMsg" class="small" style="margin-top:8px;min-height:1.2em"></div>
+ <div class="small" style="margin-top:6px"><a href="#" id="pinNot">Not your callsign? Change it</a></div></div></div>
 <div id="callModal" hidden><div class="card">
  <h2>Welcome! What's your callsign?</h2>
  <div class="mut small">It's shown at the top of the app, used for your QRZ logging, and ignored when the app listens for callsigns (that's you!). It's the same callsign as in QRZ › Settings.</div>
@@ -472,6 +485,8 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
   <div id="fuBody" class="mut small">Open this tab to load.</div>
   <div class="btns" style="margin-top:8px"><button class="btn sm alt" id="fuRefresh">Refresh</button><a class="btn sm alt" id="fuBill" href="https://console.cloud.google.com/billing/linkedaccount?project=radio-chat-unlimited-m0xoo" target="_blank" rel="noopener">Real bill (Google Cloud) ↗</a></div>
  </div>
+ <div class="card" data-sub="users"><h2>🔒 Reset a PIN</h2><div class="mut small">For someone who's forgotten their PIN. Their devices will ask them to set a new one.</div>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="pinRsCall" placeholder="Callsign" autocapitalize="characters" style="text-transform:uppercase;flex:1;min-width:120px"><button class="btn sm" id="pinRsGo">Reset PIN</button></div><div id="pinRsMsg" class="small" style="margin-top:6px"></div></div>
  <div class="card" data-sub="users">
   <h2>Admins</h2>
   <div id="adAdmins" style="font-weight:800;font-size:17px;color:#f5a524;margin-bottom:12px"></div>
@@ -783,6 +798,7 @@ main tr:has(td.f){cursor:pointer}main tr:has(td.f):active td{background:rgba(245
 
 
 <section id="set" hidden>
+  <div class="card"><h2>🔒 PIN</h2><div class="mut small">Your PIN proves it's you on every phone or computer. Admins can reset it if you forget it – there's no other way to recover it.</div><div id="pinSet" style="margin-top:8px"></div></div>
  <div class="card">
   <h2>Notifications</h2>
   <label class="row" style="align-items:center;justify-content:flex-start;gap:10px;font-size:17px;font-weight:700"><input type="checkbox" id="alOn" style="width:22px;height:22px;flex:none;margin:0"> Notifications on</label>
@@ -3666,5 +3682,90 @@ admSub(ADMSUB);if(curTab=="emerg")$("emHdr").className="on";
 setInterval(function(){if(xmVisible()&&!document.hidden)xmLoad(false)},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&XM.on)xmUi()});
 xmShowTab();
+
+/* ===== v3.40 (Pete 29 Nov 06:23): PIN for each callsign (4-6 digits), used on every device to prove it's you.
+   pins/<CALL> = hash of the PIN (nobody can read it - the database rules compare it), pinset/<CALL> = "this callsign
+   has a PIN" (+ version), pinclaims/<device> = this device proved the PIN, pintries/<CALL> = wrong-PIN counter
+   (5 tries, then 1 hour). A callsign with a PIN: the app is locked on any device that hasn't entered the CURRENT PIN
+   (changing it locks every other device until the new one is put in). A callsign with no PIN yet: asked to set one.
+   Admins can reset a PIN (Admin › Users) - the user then sets a new one; there's no other "forgotten PIN". ===== */
+function pinSha(s){s=unescape(encodeURIComponent(s));var K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298],
+ H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225],l=s.length,w=[],i,j;
+ var m=[];for(i=0;i<l;i++)m[i>>2]|=s.charCodeAt(i)<<(24-(i%4)*8);m[l>>2]|=0x80<<(24-(l%4)*8);var n=((l+8)>>6)*16+16;for(i=m.length;i<n;i++)m[i]=m[i]|0;m[n-1]=l*8;
+ for(i=0;i<n;i+=16){var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+  for(j=0;j<64;j++){if(j<16)w[j]=m[i+j]|0;else{var x=w[j-15],y=w[j-2];w[j]=(((x>>>7|x<<25)^(x>>>18|x<<14)^(x>>>3))+w[j-7]+((y>>>17|y<<15)^(y>>>19|y<<13)^(y>>>10))+w[j-16])|0}
+   var t1=(h+((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7))+((e&f)^(~e&g))+K[j]+w[j])|0,t2=(((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10))+((a&b)^(a&c)^(b&c)))|0;
+   h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0}
+  H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0}
+ return H.map(function(v){return("00000000"+(v>>>0).toString(16)).slice(-8)}).join("")}
+function pinHash(call,pin){return pinSha("rcu-pin|"+call+"|"+pin)}
+var PN={st:"",call:"",v:"",busy:false,last:0,mode:""};
+function pinDocGet(path,cb){FB.token(function(t){if(!t)return cb(null,0);FB.json(FB.base+"/"+path+"?key="+FB.key,{headers:{Authorization:"Bearer "+t},cache:"no-store"},function(ok,j,st){cb(ok&&j&&j.fields?FB.dec(j):null,ok?200:st)})})}
+function pinCheck(force){var call=pfCall();if(!call){PN.st="nocall";PN.call="";pinOv(false);pinCard();return}
+ if(PN.busy||(!force&&PN.call==call&&Date.now()-PN.last<60000))return;PN.busy=true;PN.last=Date.now();
+ pinDocGet("pinset/"+call,function(ps,st){if(pfCall()!=call){PN.busy=false;return pinCheck(true)}
+  if(!ps&&st!=404){PN.busy=false;return}   /* offline / error: leave things as they are */
+  if(!ps){PN.busy=false;PN.call=call;PN.v="";PN.st="none";pinOv(true,"set");pinCard();return}
+  pinDocGet("pinclaims/"+FB.auth.uid,function(cl){PN.busy=false;PN.call=call;PN.v=ps.v;
+   if(cl&&cl.call==call&&cl.v==ps.v){PN.st="ok";pinOv(false)}else{PN.st="locked";pinOv(true,"enter")}pinCard()})})}
+function pinOv(on,mode){var o=$("pinOv");if(!on){if(!o.hidden){o.hidden=true;document.body.classList.remove("pinLock")}return}
+ if(!o.hidden&&PN.mode==mode)return;PN.mode=mode;o.hidden=false;document.body.classList.add("pinLock");$("pinA").value=$("pinB").value="";$("pinMsg").textContent="";
+ var c=esc(PN.call);
+ if(mode=="set"){$("pinT").innerHTML="🔒 Set a PIN for "+c;$("pinD").innerHTML="Choose a 4 to 6 digit PIN. You'll use it on every phone or computer you use with "+c+" – it stops anyone else using your callsign. You can change it any time in Settings.";$("pinB").hidden=false;$("pinGo").textContent="Set PIN"}
+ else{$("pinT").innerHTML="🔒 Enter your PIN for "+c;$("pinD").innerHTML=c+" has a PIN. Enter it to use the app on this device. Forgotten it? Ask an admin to reset it – you can then set a new one.";$("pinB").hidden=true;$("pinGo").textContent="Unlock";pinTriesShow()}
+ setTimeout(function(){try{$("pinA").focus()}catch(e){}},50)}
+function pinTriesShow(){pinDocGet("pintries/"+PN.call,function(t){if(!t)return;var w=new Date(t.w).getTime(),left=5-(+t.n||0);if(Date.now()-w>3600000)return;
+ if(left<=0)$("pinMsg").innerHTML='<span style="color:#ef4444">Too many wrong PINs – try again after '+new Date(w+3600000).toTimeString().slice(0,5)+'.</span>';else if(left<5)$("pinMsg").textContent=left+" tr"+(left==1?"y":"ies")+" left this hour."})}
+function pinRand(){var c="abcdefghijkmnpqrstuvwxyz23456789",s="";for(var i=0;i<16;i++)s+=c.charAt(Math.floor(Math.random()*c.length));return s}
+function pinW(path,fields,tr,extra){var w={update:{name:fbDoc(path),fields:fields}};if(tr)w.updateTransforms=tr;for(var k in extra||{})w[k]=extra[k];return w}
+function pinSet(pin,cb){var call=PN.call,h=pinHash(call,pin),v=pinRand(),at=[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}];
+ FB.token(function(t){if(!t)return cb(false,0);fbCommit([pinW("pins/"+call,FB.enc({h:h,v:v}),at,{currentDocument:{exists:false}}),pinW("pinset/"+call,FB.enc({v:v}),at),pinW("pinclaims/"+FB.auth.uid,FB.enc({call:call,h:h,v:v}),at)],cb)})}
+function pinEnter(pin,cb){var call=PN.call,h=pinHash(call,pin);
+ pinDocGet("pintries/"+call,function(t){var w=t?new Date(t.w).getTime():0,fresh=!t||Date.now()-w>3600000+5000,n=t?+t.n||0:0;
+  if(!fresh&&n>=5)return cb(false,"locked",w);
+  var tw=fresh?pinW("pintries/"+call,{n:{integerValue:"1"},uid:{stringValue:FB.auth.uid}},[{fieldPath:"w",setToServerValue:"REQUEST_TIME"}])
+   :pinW("pintries/"+call,{uid:{stringValue:FB.auth.uid}},[{fieldPath:"n",increment:{integerValue:"1"}}],{updateMask:{fieldPaths:["uid"]}});
+  fbCommit([tw],function(ok,st){if(!ok)return cb(false,st==403?"locked":"net",w);var used=fresh?1:n+1;
+   fbCommit([pinW("pinclaims/"+FB.auth.uid,FB.enc({call:call,h:h,v:PN.v}),[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}])],function(ok2,st2){
+    if(ok2){FB.del("pintries",call,function(){});return cb(true)}cb(false,st2==403?"wrong":"net",w,5-used)})})})}
+$("pinGo").onclick=function(){var a=$("pinA").value.trim(),b=$("pinB").value.trim(),btn=this;
+ if(!/^\d{4,6}$/.test(a)){$("pinMsg").textContent="The PIN must be 4 to 6 digits.";return}
+ if(PN.mode=="set"){if(a!=b){$("pinMsg").textContent="The two PINs don't match.";return}btn.disabled=true;$("pinMsg").textContent="Saving…";
+  pinSet(a,function(ok,st){btn.disabled=false;if(ok){PN.st="ok";pinOv(false);pinCard();pinAfterOk()}else if(st==409||st==400||st==403){$("pinMsg").textContent="A PIN has just been set for this callsign – enter it instead.";PN.last=0;PN.mode="";pinCheck(true)}else $("pinMsg").textContent="No connection – try again."});return}
+ btn.disabled=true;$("pinMsg").textContent="Checking…";
+ pinEnter(a,function(ok,why,w,left){btn.disabled=false;if(ok){PN.st="ok";pinOv(false);pinCard();pinAfterOk();return}$("pinA").value="";
+  if(why=="locked")$("pinMsg").innerHTML='<span style="color:#ef4444">Too many wrong PINs – try again after '+new Date((w||Date.now())+3600000).toTimeString().slice(0,5)+', or ask an admin to reset it.</span>';
+  else if(why=="wrong")$("pinMsg").innerHTML='<span style="color:#ef4444">Wrong PIN.</span> '+(left>0?left+" tr"+(left==1?"y":"ies")+" left this hour.":"No tries left this hour.");
+  else $("pinMsg").textContent="No connection – try again."})};
+["pinA","pinB"].forEach(function(id){$(id).onkeydown=function(e){if(e.key=="Enter")$("pinGo").onclick.call($("pinGo"))}});
+$("pinNot").onclick=function(){pinOv(false);PN.mode="";try{askCall(true)}catch(e){}};
+function pinAfterOk(){try{PF.last=0;pfPull(true)}catch(e){}try{FB.hello(true)}catch(e){}try{acLoad()}catch(e){}}
+/* Settings › PIN */
+function pinCard(){var el=$("pinSet");if(!el)return;var c=PN.call||pfCall(),key=PN.st+"|"+c;if(el.dataset.k==key&&el.innerHTML)return;el.dataset.k=key;
+ if(!c){el.innerHTML='<div class="mut">Set your callsign first.</div>';return}
+ if(PN.st=="ok")el.innerHTML='<div class="small">✅ '+esc(c)+' is protected by a PIN, and this device is unlocked.</div><div class="pinRow"><input id="psOld" type="password" inputmode="numeric" maxlength="6" placeholder="Current PIN"><input id="psNew" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN (4–6 digits)"><input id="psNew2" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN again"></div><button class="btn sm" id="psGo">Change PIN</button><div class="small mut" style="margin-top:4px">Changing it locks your other devices until you enter the new PIN on them.</div><div id="psMsg" class="small" style="margin-top:4px"></div>';
+ else if(PN.st=="none")el.innerHTML='<div class="small">'+esc(c)+' has no PIN yet.</div><button class="btn sm" id="psSetNow">Set a PIN</button>';
+ else el.innerHTML='<div class="mut small">Checking…</div>';
+ var g=$("psGo");if(g)g.onclick=pinChange;var s=$("psSetNow");if(s)s.onclick=function(){pinOv(true,"set")}}
+function pinChange(){var o=$("psOld").value.trim(),a=$("psNew").value.trim(),b=$("psNew2").value.trim(),m=$("psMsg"),call=PN.call;
+ if(!/^\d{4,6}$/.test(a)){m.textContent="The new PIN must be 4 to 6 digits.";return}if(a!=b){m.textContent="The two new PINs don't match.";return}
+ var prev=pinHash(call,o),h=pinHash(call,a),v=pinRand(),at=[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}];m.textContent="Saving…";
+ FB.token(function(t){if(!t){m.textContent="No connection.";return}
+  fbCommit([pinW("pins/"+call,FB.enc({h:h,v:v,prev:prev}),at),pinW("pinset/"+call,FB.enc({v:v}),at),pinW("pinclaims/"+FB.auth.uid,FB.enc({call:call,h:h,v:v}),at)],function(ok,st){
+   if(ok){PN.v=v;m.innerHTML='<span style="color:#22c55e">✓ PIN changed.</span> Your other devices will ask for the new PIN.';$("psOld").value=$("psNew").value=$("psNew2").value=""}
+   else m.innerHTML='<span style="color:#ef4444">'+(st==403?"The current PIN is wrong.":"Couldn't change it (error "+st+").")+'</span>'})})}
+/* Admin › Users: reset someone's PIN */
+$("pinRsGo").onclick=function(){var c=rcuBaseCall($("pinRsCall").value),m=$("pinRsMsg"),b=this;if(!c){m.textContent="Type a callsign.";return}
+ if(b.textContent!="Confirm reset"){b.textContent="Confirm reset";m.textContent="This removes "+c+"'s PIN. Their devices will ask them to set a new one.";return}
+ b.textContent="Reset PIN";m.textContent="Resetting…";
+ FB.token(function(t){if(!t){m.textContent="No connection.";return}
+  fbCommit([{delete:fbDoc("pins/"+c)},{delete:fbDoc("pinset/"+c)},{delete:fbDoc("pintries/"+c)}],function(ok,st){m.innerHTML=ok?'<span style="color:#22c55e">✓ '+esc(c)+'\'s PIN has been reset.</span> They\'ll be asked to set a new one.':'<span style="color:#ef4444">Couldn\'t reset it (error '+st+').</span>';if(ok&&c==pfCall()){PN.last=0;pinCheck(true)}})})};
+/* when to check: app start, callsign change, coming back to the app, opening Settings; a refused write also re-checks */
+var _setMyCall340=setMyCall;setMyCall=function(c){var r=_setMyCall340.apply(this,arguments);PN.last=0;PN.mode="";setTimeout(function(){pinCheck(true)},300);return r};
+document.addEventListener("visibilitychange",function(){if(!document.hidden)pinCheck(false)});
+var _showTab340=showTab;showTab=function(t){_showTab340(t);if(t=="set"){pinCard();pinCheck(false)}};
+var _fbCommit340=fbCommit;fbCommit=function(w,cb){return _fbCommit340(w,function(ok,st){if(!ok&&st==403&&PN.st=="ok"){PN.last=0;setTimeout(function(){pinCheck(true)},200)}cb&&cb.apply(this,arguments)})};
+setTimeout(function(){pinCheck(true)},2500);
+setInterval(function(){if((PN.st=="locked"||PN.st=="none")&&PN.call==pfCall()&&$("callModal").hidden&&$("pinOv").hidden){PN.mode="";pinOv(true,PN.st=="none"?"set":"enter")}},3000);   /* lock screen comes back if dismissed */
 </script>
 </body></html>
