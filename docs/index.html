@@ -492,7 +492,7 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
  </div>
  <div class="card"><h3 style="margin:0 0 6px">Compare radios</h3>
   <div class="xmGrid"><label class="small"><span style="color:#f59e0b">■</span> Radio A <select id="xmCmpA"></select></label><label class="small"><span style="color:#38bdf8">■</span> Radio B <select id="xmCmpB"></select></label></div>
-  <div class="small mut" style="margin-top:6px">Key-up (first 120 ms, dB against the steady level)</div><canvas id="xmCmpS" width="720" height="140" class="xmCv"></canvas>
+  <div class="small mut" style="margin-top:6px">Key-up (first 200 ms, 1 point per ms, dB against the steady level)</div><canvas id="xmCmpS" width="720" height="140" class="xmCv"></canvas>
   <div class="small mut">Waveform (1.2 s from key-up)</div><canvas id="xmCmpW" width="720" height="100" class="xmCv"></canvas>
   <div class="small mut">Audio spectrum (300 Hz – 6 kHz)</div><canvas id="xmCmpB2" width="720" height="110" class="xmCv"></canvas>
   <div id="xmCmpT" class="small" style="margin-top:4px"></div></div>
@@ -3580,9 +3580,9 @@ function xmAnalyse(T,cut){var sr=XM.sr,fl=XM.fl,spk=XM.mode=="spk",np=T.pre.leng
  var env=[],henv=[];for(var k=Math.max(0,t0-60*ms);k+ms<=Math.min(x.length,t0+400*ms);k+=ms){var s=0,h=0;for(var i=k;i<k+ms;i++){s+=x[i]*x[i];if(i>=2){var q=x[i]-2*x[i-1]+x[i-2];h+=q*q}}env.push(Math.sqrt(s/ms));henv.push(Math.sqrt(h/ms)/2.45)}
  var base=Math.max(0,Math.round((t0-Math.max(0,t0-60*ms))/ms)),med=function(a){var b=a.slice().sort(function(p,q){return p-q});return b.length?b[Math.floor(b.length/2)]:0};
  if(spk){var steady=med(env.slice(base+100,base+400))||med(env.slice(base));var a10=-1,a90=-1;for(var i=Math.max(0,base-40);i<env.length;i++){if(a10<0&&env[i]>=0.1*steady)a10=i;if(a90<0&&env[i]>=0.9*steady){a90=i;break}}
-  F.rise=(a10>=0&&a90>=0)?Math.min(300,a90-a10):0;var anc=a10>=0?a10:base;F.shape=[];for(var k=0;k<30;k++){var s=0,c=0;for(var jj=anc-8+4*k;jj<anc-4+4*k;jj++)if(jj>=0&&jj<env.length){s+=env[jj];c++}F.shape.push(+Math.max(-30,Math.min(6,xmDb((c?s/c:0)/(steady||1e-9)))).toFixed(1))}}
+  F.rise=(a10>=0&&a90>=0)?Math.min(300,a90-a10):0;var anc=a10>=0?a10:base;F.shape=[];for(var k=0;k<200;k++){var jj=anc-10+k,v=jj>=0&&jj<env.length?env[jj]:0;F.shape.push(Math.round(Math.max(-30,Math.min(6,xmDb(v/(steady||1e-9))))))}}
  else{var idle=xmDb(med(henv.slice(0,Math.max(5,base-30)))),q=xmDb(med(henv.slice(base+100,base+300))),dr=idle-q,b10=-1,b90=-1;for(var i=Math.max(0,base-40);i<henv.length;i++){var v=xmDb(henv[i]);if(b10<0&&v<=idle-0.1*dr)b10=i;if(b90<0&&v<=idle-0.9*dr){b90=i;break}}
-  F.rise=(b10>=0&&b90>=0)?Math.min(300,b90-b10):0;F.quiet=+dr.toFixed(1);var anc=b10>=0?b10:base;F.shape=[];for(var k=0;k<30;k++){var s=0,c=0;for(var jj=anc-8+4*k;jj<anc-4+4*k;jj++)if(jj>=0&&jj<henv.length){s+=henv[jj];c++}var pv=(idle-xmDb(c?s/c:1e-9))/Math.max(3,dr);F.shape.push(+Math.max(-33,Math.min(6,pv*30-30)).toFixed(1))}}
+  F.rise=(b10>=0&&b90>=0)?Math.min(300,b90-b10):0;F.quiet=+dr.toFixed(1);var anc=b10>=0?b10:base;F.shape=[];for(var k=0;k<200;k++){var jj=anc-10+k,pv=(idle-xmDb(jj>=0&&jj<henv.length?henv[jj]:1e-9))/Math.max(3,dr);F.shape.push(Math.round(Math.max(-33,Math.min(6,pv*30-30))))}}
  /* levels over the body (skip first 0.1 s) */
  var L=T.lv.slice(20,cut).filter(function(v){return v>-90});F.level=+(med(L.length?L:T.lv.slice(0,cut))).toFixed(1);
  var pk=0;for(var i=t0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]));F.peak=+xmDb(pk).toFixed(1);
@@ -3615,7 +3615,7 @@ function xmPlayB64(b){try{var s=atob(b),AC=window.AudioContext||window.webkitAud
  var n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);ctx.resume&&ctx.resume();n.start()}catch(e){}}
 /* ---- compare with known radios ---- */
 function xmSc(b,p,base){var sd=b&&b.sd&&b.sd[p];return(b&&(b.sdn||0)>=3&&sd!=null)?Math.min(base*2.5,Math.max(base*0.5,sd*1.5)):base}
-function xmShapeD(a,b){if(!a||!b||a.length!=b.length)return null;var best=99;for(var sh=-1;sh<=1;sh++){var s=0,c=0;for(var i=1;i<a.length-1;i++){var j=i+sh;if(j<0||j>=b.length)continue;s+=Math.pow(a[i]-b[j],2);c++}if(c)best=Math.min(best,Math.sqrt(s/c))}return best}
+function xmShapeD(a,b){if(!a||!b||a.length!=b.length)return null;var best=99,M=a.length>=100?3:1;for(var sh=-M;sh<=M;sh++){var s=0,c=0;for(var i=1;i<a.length-1;i++){var j=i+sh;if(j<0||j>=b.length)continue;s+=Math.pow(a[i]-b[j],2);c++}if(c)best=Math.min(best,Math.sqrt(s/c))}return best}
 function xmDist(a,b){if(!a||!b)return 99;var P=[],W=[];function add(p,w){P.push(p);W.push(w)}
  if(a.ctcss&&b.ctcss)add(Math.min(5,Math.abs(a.ctcss-b.ctcss)/0.3),2);else if(!!a.ctcss!=!!b.ctcss)add(3,2);
  add(Math.abs((a.rise||0)-(b.rise||0))/xmSc(b,"rise",8),1.5);add(Math.abs((a.tail||0)-(b.tail||0))/xmSc(b,"tail",40),1);add(Math.abs((a.click||0)-(b.click||0))/xmSc(b,"click",4),1);
@@ -3629,7 +3629,7 @@ function xmMean(m,F,n){var k=Math.min(n,20),o=JSON.parse(JSON.stringify(m||F));o
   if(["rise","tail","click","level","hum"].indexOf(p)>=0&&!(p=="hum"&&(F.hum<=-90||o.hum<=-90))){var d=F[p]-o[p],v=o.sd[p]!=null?o.sd[p]*o.sd[p]:d*d;o.sd[p]=+Math.sqrt((v*k+d*d)/(k+1)).toFixed(2)}
   o[p]=+((o[p]*k+F[p])/(k+1)).toFixed(2)}});o.sdn=(o.sdn||0)+1;
  if(F.ctcss&&o.ctcss)o.ctcss=+((o.ctcss*k+F.ctcss)/(k+1)).toFixed(2);else if(F.ctcss&&!o.ctcss)o.ctcss=F.ctcss;
- ["bands","shape","wv"].forEach(function(q){if(F[q]&&o[q]&&F[q].length==o[q].length)o[q]=o[q].map(function(v,i){return+((v*k+(F[q][i]!=null?F[q][i]:v))/(k+1)).toFixed(1)});else if(F[q]&&!o[q])o[q]=F[q].slice()});return o}
+ ["bands","shape","wv"].forEach(function(q){if(F[q]&&o[q]&&F[q].length==o[q].length)o[q]=o[q].map(function(v,i){return+((v*k+(F[q][i]!=null?F[q][i]:v))/(k+1)).toFixed(q=="shape"&&o[q].length>=100?0:1)});else if(F[q])o[q]=F[q].slice()});return o}
 /* ---- save (all admins see it) ---- */
 function xmFile(F,snd){var best=null,bd=99;XM.radios.forEach(function(r){var d=xmDist(F,r.F);if(d<bd){bd=d;best=r}});
  var lim=XM.strict/10,me=pfS(QZ.call||"",12)||"?",now=new Date().toISOString(),rid,rad,newR=false;
@@ -3964,10 +3964,11 @@ function xmDrawWave(cv,L,mark){var g=xmCv(cv),c=g.c,W=g.W,H=g.H,m=H/2;c.strokeSt
  L.forEach(function(o){var a=o.wv;if(!a||!a.length)return;c.fillStyle=o.col+"66";c.strokeStyle=o.col;c.beginPath();
   for(var i=0;i<a.length;i++){var X=i/(a.length-1)*W,Y=m-a[i]/100*(m-3);i?c.lineTo(X,Y):c.moveTo(X,Y)}for(var i=a.length-1;i>=0;i--){c.lineTo(i/(a.length-1)*W,m+a[i]/100*(m-3))}
   c.closePath();o.fill===false?c.stroke():c.fill();if(o.fill!==false)c.stroke()})}
-function xmDrawShape(cv,L){var g=xmCv(cv),c=g.c,W=g.W,H=g.H,y=function(v){return 6+(6-v)/39*(H-12)};c.font="11px sans-serif";c.fillStyle="#64748b";
+function xmDrawShape(cv,L){var g=xmCv(cv),c=g.c,W=g.W,H=g.H,y=function(v){return 6+(6-v)/39*(H-12)},span=L.some(function(o){return o.s&&o.s.length>=100})?200:120;c.font="11px sans-serif";c.fillStyle="#64748b";
  [0,-10,-20,-30].forEach(function(v){c.strokeStyle="#1e293b";c.beginPath();c.moveTo(0,y(v));c.lineTo(W,y(v));c.stroke();c.fillText(v+" dB",3,y(v)-2)});
- [0,40,80,120].forEach(function(ms){var X=(ms+8)/120*W;c.fillText(ms+" ms",Math.min(W-40,X+2),H-3)});
- L.forEach(function(o){var a=o.s;if(!a||!a.length)return;c.strokeStyle=o.col;c.lineWidth=2;c.beginPath();for(var i=0;i<a.length;i++){var X=(i*4+2)/120*W,Y=y(a[i]);i?c.lineTo(X,Y):c.moveTo(X,Y)}c.stroke();c.lineWidth=1})}
+ var pre=span==200?10:8;(span==200?[0,50,100,150]:[0,40,80]).forEach(function(ms){var X=(ms+pre)/span*W;c.strokeStyle="#1e293b";c.beginPath();c.moveTo(X,0);c.lineTo(X,H);c.stroke();c.fillText(ms+" ms",Math.min(W-40,X+2),H-3)});
+ L.forEach(function(o){var a=o.s;if(!a||!a.length)return;var st=a.length>=100?1:4,p0=a.length>=100?10:8;c.strokeStyle=o.col;c.lineWidth=a.length>=100?1.5:2;c.beginPath();
+  for(var i=0;i<a.length;i++){var X=(i*st+st/2-p0+pre)/span*W,Y=y(a[i]);i?c.lineTo(X,Y):c.moveTo(X,Y)}c.stroke();c.lineWidth=1})}
 function xmDrawBands(cv,L){var g=xmCv(cv),c=g.c,W=g.W,H=g.H,n=11,bw=W/n,lab=["300","390","500","650","840","1.1k","1.4k","1.8k","2.3k","3k","3.4-6k"];c.font="10px sans-serif";
  L.forEach(function(o,k){var a=o.b;if(!a)return;c.fillStyle=o.col;for(var i=0;i<a.length;i++){var h=Math.max(1,(40+Math.max(-40,a[i]))/40*(H-16));c.fillRect(i*bw+3+k*(bw-6)/L.length,H-14-h,(bw-6)/L.length-1,h)}});
  c.fillStyle="#64748b";lab.forEach(function(s,i){c.fillText(s,i*bw+3,H-3)})}
