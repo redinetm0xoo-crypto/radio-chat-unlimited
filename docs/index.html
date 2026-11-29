@@ -4303,5 +4303,12 @@ $("acNow").addEventListener("click",function(e){var b=e.target.closest("[data-ac
  FB.token(function(t){if(!t){b.disabled=false;b.textContent="No connection – try again";return}acOffOne(id,function(ok){if(!ok){b.disabled=false;b.textContent="Couldn't – try again";return}
   try{AC.list=(AC.list||[]).filter(function(d){return d.id!=id});acRender()}catch(x){}acLoad()})})},true);
 try{acRender()}catch(e){}
+/* v3.49 (Pete 18:51): if I'm also on a frequency, add my callsign in green to its box and count me in "N on here". */
+var _acRender349=acRender;acRender=function(){var r=_acRender349.apply(this,arguments);try{var M=acMineOf(AC.list||[]);
+ Array.prototype.forEach.call(document.querySelectorAll("#acNow .post"),function(el){var b=el.querySelector("[data-acoffj]");if(!b||el.querySelector("b.acme"))return;
+  var m=M.filter(function(d){return d.id==b.getAttribute("data-acoffj")})[0],B=el.querySelectorAll("b.accall");if(!m||!B.length)return;
+  var row=B[0].parentNode,n=B.length+1,sp=Array.prototype.filter.call(row.querySelectorAll("span"),function(s){return/on here/.test(s.textContent)})[0];
+  if(sp)sp.remove();while(row.lastChild&&row.lastChild.nodeType==3&&!row.lastChild.textContent.trim())row.removeChild(row.lastChild);row.insertAdjacentHTML("beforeend",', <b class="acme" style="color:#22c55e">'+esc(m.call||QZ.call||"Me")+'</b> <span class="mut small">· '+n+' on here</span>')})}catch(e){}return r};
+try{acRender()}catch(e){}
 </script>
 </body></html>
