@@ -4784,5 +4784,13 @@ function acRptAt(v){if(v==null||!window.RP)return null;var p=lastPos||REDDITCH,b
 acMapFill=function(el,k){var box=el.querySelector(".acMapW");if(!box)return;var r=lmPoints(acBoxList(el)),mp=box.querySelector(".acMap"),fq=el.querySelector(".fq"),v=fq&&acFreqOf(fq.textContent),rp=acRptAt(v);
  if(rp)r.P.push({lat:+rp.lat,lon:+rp.lon,label:"📡 "+rp.call,tip:"Repeater "+rp.call+" ("+(rp.town||"")+")"+(rp.approx?" – approximate":""),col:"#a855f7",fg:"#fff"});
  lmDraw(mp,r.P,!!mp._lm);box.querySelector(".acMapU").textContent=r.U.length?"Location unknown: "+r.U.join(", ")+" (not sharing their location and not on APRS).":""};
+
+/* ===== v3.56 (Pete 20:39): On air now › "Join them on …" with 📻 CAT control on also sets the radio (and a repeater's shift + tone);
+   CAT control then shows you on air there. With CAT control off, Join works as before. ===== */
+$("acNow").addEventListener("click",function(e){var b=e.target.closest("[data-join]");if(!b||!CAT.on||!CAT.t)return;e.stopPropagation();e.preventDefault();
+ var v=acFreqOf(b.dataset.join),md=String(b.dataset.mode||"").toUpperCase(),rp=acRptAt(v),o;if(v==null)return;
+ if(rp)o=catRepeater(rp);else o={f:v,mode:md=="USB"||md=="LSB"||md=="AM"||md=="CW"?md:(/^(FT8|FT4|JS8|PSK|RTTY|DATA|WSPR|SSTV)/.test(md)?(v<10?"LSB":"USB"):"FM"),shift:0,tone:0,label:acName(v)||""};
+ if(/^(FT8|FT4|JS8|PSK|DATA|WSPR)/.test(md))o.mode="USB";
+ catSendTo(o,b)},true);
 </script>
 </body></html>
