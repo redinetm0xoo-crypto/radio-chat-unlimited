@@ -199,9 +199,15 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.42";
+var APP_VERSION = "3.43";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.43", date:"29 Nov 2026", items:[
+  "Top right shows the repeater's name (e.g. GB3XO) instead of its frequency when you're on a repeater",
+  "New AllStar mode on Activity, and a one-tap GB3XO AllStar quick button",
+  "Log out from the You box at the top",
+  "Scanner: back up all your own lists to one file and restore them",
+  "UK Repeaters: channel-plan channels with no repeater listed are now shown (RH1, RW50-03/04, DVU44); 4m explained"]},
  {v:"3.42", date:"29 Nov 2026", items:[
   "User levels: everyone is a Guest or a Member – shown next to your callsign at the top",
   "Guests can show themselves on air, send suggestions, give signal reports and keep their own synced lists; nets are view only",
