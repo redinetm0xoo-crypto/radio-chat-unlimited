@@ -96,6 +96,8 @@ footer button{background:none;border:0;color:var(--acc);font-size:13px;text-deco
 #admModal,#callModal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
 #callModal .card{width:100%;max-width:420px}
 #admModal[hidden],#callModal[hidden]{display:none}
+#xmPop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}#xmPop[hidden]{display:none}#xmPop .card{width:100%;max-width:760px}
+.xmAl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.xmAl label{font-size:12px;color:var(--mut)}.xmAl input,.xmAl select,.xmAl textarea{width:100%;margin-top:2px}.xmAl .full{grid-column:1/-1}@media(max-width:600px){.xmAl{grid-template-columns:1fr}}
 #lsBtn{transition:background .2s,box-shadow .2s;background:#24314a;color:var(--tx)}
 #xoListen.on,#lsBtn.on{background:#22c55e;color:#06210f;box-shadow:0 0 18px 4px rgba(34,197,94,.65)}
 #lsCalls .lc{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -270,6 +272,7 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
  <input id="pinB" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="Type the PIN again" hidden>
  <button class="btn" id="pinGo" style="width:100%">OK</button><div id="pinMsg" class="small" style="margin-top:8px;min-height:1.2em"></div>
  <div class="small" style="margin-top:6px"><a href="#" id="pinNot">Not your callsign? Change it</a></div></div></div>
+<div id="xmPop" hidden><div class="card"><div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1">📻 Who was that?</h2><span id="xmPopQ" class="mut small"></span><button class="btn sm alt" id="xmPopX">✕</button></div><div id="xmPopB"></div></div></div>
 <div id="callModal" hidden><div class="card">
  <h2>Welcome! What's your callsign?</h2>
  <div class="mut small">It's shown at the top of the app, used for your QRZ logging, and ignored when the app listens for callsigns (that's you!). It's the same callsign as in QRZ › Settings.</div>
@@ -3603,14 +3606,14 @@ function xmAnalyse(T,cut){var sr=XM.sr,fl=XM.fl,spk=XM.mode=="spk",np=T.pre.leng
  if(spk){for(var i=cut-1;i>=0&&tail<100;i--){if(hfT[i]-lvT[i]>-3&&lvT[i]>T.floor+6)tail++;else break}F.tail=tail*5}
  else{var hA=T.hf,ql=med(hA.slice(20,cut)),drp=T.ref-ql,Lq=cut-1;while(Lq>0&&hA[Lq]>ql+0.1*drp)Lq--;var Lb=Lq;while(Lb<hA.length&&hA[Lb]<T.ref-4)Lb++;F.tail=Math.min(500,(Lb-Lq)*5)}
  /* key-up audio for playback: 1.2 s from just before key-up, 8 kHz u-law */
- var snd=xmMulaw(x,t0-50*ms,1.2);F.wv=xmWave(x,t0-50*ms,1.2,sr);
+ var snd=xmMulaw(x,t0-50*ms,1.2);F.wv=xmWave(x,t0-50*ms,1.2,sr);XM.clips={fw:xmMulaw(x,t0-10*ms,0.25,16000),tl:xmMulaw(x,Math.max(0,x.length-250*ms),0.25,16000)};
  XM.lastX=x.slice(Math.max(0,t0-50*ms),Math.max(0,t0-50*ms)+Math.round(1.2*sr));
  xmFile(F,snd)}
-function xmMulaw(x,from,secs){var sr=XM.sr,step=sr/8000,n=Math.floor(8000*secs),out=new Uint8Array(n),s="";from=Math.max(0,from);var pk=1e-9;for(var i=from;i<Math.min(x.length,from+Math.ceil(n*step));i++)pk=Math.max(pk,Math.abs(x[i]));var gn=Math.min(1000,0.9/pk);
+function xmMulaw(x,from,secs,rate){rate=rate||8000;var sr=XM.sr,step=sr/rate,n=Math.floor(rate*secs),out=new Uint8Array(n),s="";from=Math.max(0,from);var pk=1e-9;for(var i=from;i<Math.min(x.length,from+Math.ceil(n*step));i++)pk=Math.max(pk,Math.abs(x[i]));var gn=Math.min(1000,0.9/pk);
  for(var i=0;i<n;i++){var a=from+Math.floor(i*step),b=from+Math.floor((i+1)*step),v=0,c=0;for(var j=a;j<b&&j<x.length;j++){v+=x[j];c++}v=c?gn*v/c:0;
   var sg=v<0?0x80:0,m=Math.min(1,Math.abs(v)),e=Math.round(Math.log(1+255*m)/Math.log(256)*127);out[i]=~(sg|e)&0xff}
  for(var i=0;i<out.length;i+=8192)s+=String.fromCharCode.apply(null,out.subarray(i,i+8192));return btoa(s)}
-function xmPlayB64(b){try{var s=atob(b),AC=window.AudioContext||window.webkitAudioContext,ctx=XM.play||(XM.play=new AC()),buf=ctx.createBuffer(1,s.length,8000),d=buf.getChannelData(0);
+function xmPlayB64(b,rate){try{var s=atob(b),AC=window.AudioContext||window.webkitAudioContext,ctx=XM.play||(XM.play=new AC()),buf=ctx.createBuffer(1,s.length,rate||8000),d=buf.getChannelData(0);
  for(var i=0;i<s.length;i++){var u=~s.charCodeAt(i)&0xff,sg=u&0x80,e=(u&0x7f)/127,v=(Math.pow(256,e)-1)/255;d[i]=sg?-v:v}
  var n=ctx.createBufferSource();n.buffer=buf;n.connect(ctx.destination);ctx.resume&&ctx.resume();n.start()}catch(e){}}
 /* ---- compare with known radios ---- */
@@ -3635,13 +3638,13 @@ function xmFile(F,snd){var best=null,bd=99;XM.radios.forEach(function(r){var d=x
  var lim=XM.strict/10,me=pfS(QZ.call||"",12)||"?",now=new Date().toISOString(),rid,rad,newR=false;
  if(best&&bd<=lim){rad=best;rid=best.id;rad.F=xmMean(best.F,F,best.n);rad.n++;rad.last=now}
  else{newR=true;rid="r"+Date.now().toString(36);rad={id:rid,label:"Radio "+(XM.radios.length+1),F:F,n:1,first:now,last:now};XM.radios.push(rad)}
- var lid=FB.rid(),entry={id:lid,radio:rid,F:F,d:bd<90?+bd.toFixed(2):99,at:now,by:me,mode:XM.mode,snd:snd};XM.log.unshift(entry);XM.log=XM.log.slice(0,50);
+ var CL=XM.clips||{};XM.clips=null;var lid=FB.rid(),entry={id:lid,radio:rid,F:F,d:bd<90?+bd.toFixed(2):99,at:now,by:me,mode:XM.mode,snd:snd,fw:CL.fw||"",tl:CL.tl||"",newR:newR};XM.log.unshift(entry);XM.log=XM.log.slice(0,50);
  if(XM.hist[rid]&&XM.hist[rid].rows)XM.hist[rid].rows.unshift(entry);XM.lastRes={F:F,rad:rad,newR:newR,d:bd,best:best,id:lid};xmRenderLast();xmRender();
  FB.token(function(t){if(!t){$("xmState").textContent="Not saved – no connection.";return}
   var rf={label:pfS(rad.label,40),f:JSON.stringify(rad.F).slice(0,3000),n:String(rad.n),first:rad.first||now,last:now,by:me},rw={update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc(rf)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]};
   if(!newR)rw.updateMask={fieldPaths:["f","n","last","by"]};   /* keep a name another admin has given it */
   fbCommit([rw,
-   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,3000),d:String(entry.d),mode:XM.mode,snd:snd,by:me})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
+   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,3000),d:String(entry.d),mode:XM.mode,snd:snd,fw:entry.fw,tl:entry.tl,by:me})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
    function(ok,st){if(!ok)$("xmState").textContent="Couldn't save ("+(st==403?"admins only":"error "+st)+")."})})}
 function xmFeat(F){var a=[];a.push(F.dur+" s");if(F.ctcss)a.push("CTCSS "+F.ctcss+" Hz"+(function(){var n=CTCSS.reduce(function(p,q){return Math.abs(q-F.ctcss)<Math.abs(p-F.ctcss)?q:p});var o=F.ctcss-n;return" ("+n+(Math.abs(o)>=0.05?(o>0?" +":" ")+o.toFixed(2):"")+")"})());else a.push(F.mode=="spk"?"no CTCSS found":"no CTCSS");
  a.push("key-up "+F.rise+" ms");a.push("click "+(F.click>0?"+":"")+F.click+" dB");a.push("tail "+F.tail+" ms");a.push("level "+F.level+" dB");if(F.hum>-90)a.push("hum "+F.hum+" dB");return a.join(" · ")}
@@ -3653,9 +3656,9 @@ function xmRenderLast(){var R=XM.lastRes;if(!R)return;var h='<div class="info"><
 function xmLoad(force){if(!FB.admin||XM.busy||(!force&&Date.now()-XM.loadT<30000))return;XM.busy=true;XM.loadT=Date.now();
  FB.token(function(t){if(!t){XM.busy=false;return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
   FB.json(FB.base+"/xmitradios?pageSize=300&key="+FB.key,H,function(ok,j){var R=ok?((j&&j.documents)||[]).map(FB.dec):null;
-   FB.json(FB.base+"/xmitlog?orderBy=at%20desc&pageSize=50&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=by&mask.fieldPaths=mode&mask.fieldPaths=note&key="+FB.key,H,function(ok2,j2){XM.busy=false;
+   FB.json(FB.base+"/xmitlog?orderBy=at%20desc&pageSize=50&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=by&mask.fieldPaths=mode&mask.fieldPaths=note&mask.fieldPaths=call&key="+FB.key,H,function(ok2,j2){XM.busy=false;
     if(R)XM.radios=R.map(function(r){var F=null;try{F=JSON.parse(r.f)}catch(e){}return{id:r.id,label:r.label||r.id,F:F,n:+r.n||0,first:r.first,last:r.last,by:r.by,note:r.note||""}});
-    if(ok2)XM.log=((j2&&j2.documents)||[]).map(FB.dec).map(function(e){var F=null;try{F=JSON.parse(e.f)}catch(x){}return{id:e.id,radio:e.radio,F:F,d:+e.d,at:e.at,by:e.by,mode:e.mode,note:e.note||""}});
+    if(ok2)XM.log=((j2&&j2.documents)||[]).map(FB.dec).map(function(e){var F=null;try{F=JSON.parse(e.f)}catch(x){}return{id:e.id,radio:e.radio,F:F,d:+e.d,dm:e.d,at:e.at,by:e.by,mode:e.mode,note:e.note||"",call:e.call||""}});
     if(!R&&!ok2)$("xmState").textContent=XM.on?$("xmState").textContent:"Couldn't load the saved radios (admins only).";xmRender()})})})}
 function xmAgo(t){var s=(Date.now()-new Date(t))/1000;return s<90?"just now":s<5400?Math.round(s/60)+" min ago":s<129600?Math.round(s/3600)+" h ago":Math.round(s/86400)+" days ago"}
 /* v3.38 (Pete 28 Nov 22:13-22:15): notes on each radio and each transmission (any admin can edit, all admins see
@@ -3676,9 +3679,9 @@ function xmRender(){var R=XM.radios.slice().sort(function(a,b){return String(b.l
 function xmHistLoad(id){var H=XM.hist[id]={open:true,loading:true,rows:[]};xmRender();
  FB.token(function(t){if(!t){H.loading=false;H.err="No connection.";return xmRender()}
   FB.json(FB.base+":runQuery?key="+FB.key,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"xmitlog"}],
-   where:{fieldFilter:{field:{fieldPath:"radio"},op:"EQUAL",value:{stringValue:id}}},select:{fields:["radio","f","d","at","by","mode","note"].map(function(f){return{fieldPath:f}})},limit:1000}})},
+   where:{fieldFilter:{field:{fieldPath:"radio"},op:"EQUAL",value:{stringValue:id}}},select:{fields:["radio","f","d","at","by","mode","note","call"].map(function(f){return{fieldPath:f}})},limit:1000}})},
   function(ok,j){H.loading=false;if(!ok||!Array.isArray(j)){H.err="Couldn't load the history.";return xmRender()}
-   H.rows=j.filter(function(x){return x.document}).map(function(x){var e=FB.dec(x.document),F=null;try{F=JSON.parse(e.f)}catch(er){}return{id:e.id,radio:e.radio,F:F,d:+e.d,at:e.at,by:e.by,mode:e.mode,note:e.note||""}})
+   H.rows=j.filter(function(x){return x.document}).map(function(x){var e=FB.dec(x.document),F=null;try{F=JSON.parse(e.f)}catch(er){}return{id:e.id,radio:e.radio,F:F,d:+e.d,dm:e.d,at:e.at,by:e.by,mode:e.mode,note:e.note||"",call:e.call||""}})
     .sort(function(a,b){return String(b.at).localeCompare(String(a.at))});xmRender()})})}
 function xmFindTx(id){var L=XM.log.filter(function(x){return x.id==id})[0];if(L)return L;for(var k in XM.hist){var r=(XM.hist[k].rows||[]).filter(function(x){return x.id==id})[0];if(r)return r}return null}
 function xmNoteEdit(row,cur,save){row.insertAdjacentHTML("beforeend",'<div class="xmNoteEd"><textarea maxlength="500" rows="2" placeholder="Free text – who you think it is, where heard, anything useful…">'+esc(cur||"")+'</textarea><button class="btn sm">Save note</button> <button class="btn sm alt">Cancel</button></div>');
@@ -4062,5 +4065,105 @@ var _renderRep343=renderRep;renderRep=function(b){if(b=="4m"){$("repOut").innerH
   Array.prototype.forEach.call(document.querySelectorAll("#repOut tr td:first-child"),function(td){if(gaps[td.textContent.trim()]){td.insertAdjacentHTML("beforeend",' <span class="mut small">(channel plan – no repeater listed)</span>');td.parentNode.style.opacity=".7"}})}catch(e){}};
 $("repSrc").textContent="Source: "+REPEATERS_SRC+". Faded rows are channels in the RSGB channel plan with no repeater listed there (e.g. DVU44).";
 try{renderRep($("repSel").value)}catch(e){}
+
+/* ===== v3.45 (Pete 29 Nov 15:41): XMIT ID - first and last 250 ms of every transmission kept as waveforms (16 kHz),
+   note / radio name / station callsign right on the result, and a "Who was that?" pop-up after every
+   transmission to allocate it to a radio (existing or new) and a station. ===== */
+XM.ask=store("xm_ask")!="0";XM.popQ=[];XM.calls=[];XM.callsT=0;
+function xmDecode(b){try{var s=atob(b),x=new Float32Array(s.length);for(var i=0;i<s.length;i++){var u=~s.charCodeAt(i)&0xff,sg=u&0x80,e=(u&0x7f)/127,v=(Math.pow(256,e)-1)/255;x[i]=sg?-v:v}return x}catch(e){return null}}
+function xmDrawClip(cv,b,mark,lab){var x=b?xmDecode(b):null,g=xmCv(cv),c=g.c,W=g.W,H=g.H,m=H/2;c.strokeStyle="#1e293b";c.beginPath();c.moveTo(0,m);c.lineTo(W,m);c.stroke();c.font="11px sans-serif";c.fillStyle="#64748b";
+ [0,50,100,150,200,250].forEach(function(ms){var X=ms/250*W;c.beginPath();c.moveTo(X,0);c.lineTo(X,H);c.stroke();if(ms<250)c.fillText(ms+" ms",X+2,H-3)});
+ if(!x||!x.length){c.fillText(lab||"Not recorded (before v3.45)",8,16);return}
+ if(mark!=null){c.strokeStyle="#475569";c.setLineDash([4,4]);c.beginPath();c.moveTo(mark*W,0);c.lineTo(mark*W,H);c.stroke();c.setLineDash([])}
+ var per=x.length/W;c.strokeStyle="#22c55e";c.beginPath();for(var X=0;X<W;X++){var a=Math.floor(X*per),z=Math.max(a+1,Math.floor((X+1)*per)),mn=1,mx=-1;for(var i=a;i<z&&i<x.length;i++){if(x[i]<mn)mn=x[i];if(x[i]>mx)mx=x[i]}if(mx<mn)continue;c.moveTo(X+0.5,m-mx*(m-4));c.lineTo(X+0.5,m-mn*(m-4)+1)}c.stroke();
+ if(lab){c.fillStyle="#94a3b8";c.fillText(lab,W-c.measureText(lab).width-6,14)}}
+/* callsigns already in the app: users list, people on air, APRS, levels, radios and stations already named */
+function xmCallsLoad(cb){if(Date.now()-XM.callsT<300000)return cb&&cb();XM.callsT=Date.now();var S={},add=function(c){c=baseCall(String(c||"").trim().toUpperCase());if(/^[A-Z0-9]{3,10}$/.test(c)&&/\d/.test(c))S[c]=1};
+ (AC.list||[]).forEach(function(d){add(d.call)});Object.keys(LV.map||{}).forEach(add);(AD||[]).forEach(function(u){add(u.call)});XM.log.forEach(function(e){add(e.call)});XM.radios.forEach(function(r){if(/^[A-Z0-9]{3,10}$/.test(r.label))add(r.label)});try{ADMIN_CALLS.forEach(add)}catch(e){}
+ var fin=function(){XM.calls=Object.keys(S).sort();var dl=$("xmCalls");if(dl)dl.innerHTML=XM.calls.map(function(c){return'<option value="'+c+'">'}).join("");cb&&cb()};
+ FB.token(function(t){if(!t)return fin();FB.json(FB.base+"/users?pageSize=300&mask.fieldPaths=call&key="+FB.key,{headers:{Authorization:"Bearer "+t},cache:"no-store"},function(ok,j){if(ok)((j&&j.documents)||[]).forEach(function(d){add(FB.dec(d).call||String(d.name).split("/").pop())});fin()})})}
+(function(){if(!$("xmCalls"))document.body.insertAdjacentHTML("beforeend",'<datalist id="xmCalls"></datalist>')})();
+/* the allocate form - used on the latest result and in the pop-up */
+function xmAlForm(e,where){var R=XM.radios.slice().sort(function(a,b){return String(a.label).localeCompare(String(b.label))}),cur=XM.radios.filter(function(r){return r.id==e.radio})[0];
+ return'<div class="xmAl" data-al="'+esc(e.id)+'" data-where="'+where+'">'
+ +'<div class="full"><div class="small mut">Front – first 250 ms from key-up <button class="btn sm alt" data-alplay="fw" style="padding:1px 8px">▶</button></div><canvas class="xmCv" width="720" height="110" data-alcv="fw"></canvas></div>'
+ +'<div class="full"><div class="small mut">Tail – last 250 ms of the transmission <button class="btn sm alt" data-alplay="tl" style="padding:1px 8px">▶</button></div><canvas class="xmCv" width="720" height="110" data-alcv="tl"></canvas></div>'
+ +'<label>Radio<select data-alf="radio">'+R.map(function(r){return'<option value="'+esc(r.id)+'"'+(r.id==e.radio?' selected':'')+'>'+esc(r.label)+' ('+r.n+'×)</option>'}).join("")+'<option value="__new">➕ New radio</option></select></label>'
+ +'<label>Radio name (callsign or anything)<input data-alf="name" list="xmCalls" maxlength="40" value="'+esc(cur?cur.label:"")+'" placeholder="e.g. G7SET or Paul\'s handheld"></label>'
+ +'<label>Station heard (callsign)<input data-alf="call" list="xmCalls" maxlength="12" value="'+esc(e.call||"")+'" placeholder="Callsign" style="text-transform:uppercase"></label>'
+ +'<label>Note on this transmission<input data-alf="note" maxlength="500" value="'+esc(e.note||"")+'" placeholder="Anything useful…"></label>'
+ +'<div class="full btns" style="margin:0"><button class="btn sm" data-alsave="1">💾 Save</button>'+(where=="pop"?'<button class="btn sm alt" data-alskip="1">Skip</button><label class="small" style="margin-left:auto;display:flex;align-items:center;gap:6px"><input type="checkbox" data-alask'+(XM.ask?' checked':'')+' style="width:auto"> Ask after every transmission</label>':'<label class="small" style="margin-left:auto;display:flex;align-items:center;gap:6px"><input type="checkbox" data-alask'+(XM.ask?' checked':'')+' style="width:auto"> Pop-up after every transmission</label>')+'</div>'
+ +'<div class="full small" data-almsg></div></div>'}
+function xmAlMount(box,e){var A=box.querySelector(".xmAl");if(!A)return;
+ var draw=function(){xmDrawClip(A.querySelector('[data-alcv="fw"]'),e.fw,10/250,e.fw?"":null);xmDrawClip(A.querySelector('[data-alcv="tl"]'),e.tl,null)};draw();
+ if((e.fw===undefined||e.tl===undefined)&&!e._clipLoad){e._clipLoad=1;FB.token(function(t){FB.json(FB.base+"/xmitlog/"+e.id+"?mask.fieldPaths=fw&mask.fieldPaths=tl&key="+FB.key,{headers:{Authorization:"Bearer "+t}},function(ok,j){var f=ok&&j&&j.fields||{};e.fw=f.fw&&f.fw.stringValue||"";e.tl=f.tl&&f.tl.stringValue||"";if(A.isConnected)draw()})})}
+ var sel=A.querySelector('[data-alf="radio"]'),nm=A.querySelector('[data-alf="name"]');sel.onchange=function(){var r=XM.radios.filter(function(x){return x.id==sel.value})[0];nm.value=r?r.label:"";if(!r)nm.focus()}}
+function xmAlSave(A,e,done){var g=function(k){return A.querySelector('[data-alf="'+k+'"]').value.trim()},rv=g("radio"),name=g("name").slice(0,40),call=g("call").toUpperCase().replace(/[^A-Z0-9\/]/g,"").slice(0,12),note=g("note").slice(0,500),msg=A.querySelector("[data-almsg]"),W=[],now=new Date().toISOString(),me=pfS(QZ.call||"",12)||"?";
+ var old=e.radio,oldR=XM.radios.filter(function(r){return r.id==old})[0],rad;
+ if(rv=="__new"){var rid="r"+Date.now().toString(36);rad={id:rid,label:name||"Radio "+(XM.radios.length+1),F:e.F,n:1,first:e.at||now,last:e.at||now};XM.radios.push(rad);
+  W.push({update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc({label:pfS(rad.label,40),f:JSON.stringify(rad.F||{}).slice(0,3000),n:"1",first:rad.first,last:rad.last,by:me})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]})}
+ else{rad=XM.radios.filter(function(r){return r.id==rv})[0];if(!rad){msg.textContent="Choose a radio.";return}
+  if(name&&name!=rad.label){rad.label=name;W.push({update:{name:fbDoc("xmitradios/"+rad.id),fields:FB.enc({label:name})},updateMask:{fieldPaths:["label"]}})}
+  if(rad.id!=old&&e.F){rad.F=xmMean(rad.F,e.F,rad.n||1);rad.n=(rad.n||0)+1;W.push({update:{name:fbDoc("xmitradios/"+rad.id),fields:FB.enc({f:JSON.stringify(rad.F).slice(0,3000),n:String(rad.n)})},updateMask:{fieldPaths:["f","n"]}})}}
+ var moved=rad.id!=old;
+ /* a radio that was made just for this transmission and is now empty goes away */
+ var dropOld=moved&&oldR&&e.newR&&oldR.n<=1&&!XM.log.some(function(x){return x.id!=e.id&&x.radio==old});
+ W.push({update:{name:fbDoc("xmitlog/"+e.id),fields:FB.enc({radio:rad.id,call:call,note:note,d:"man"})},updateMask:{fieldPaths:["radio","call","note","d"]}});
+ msg.textContent="Saving…";FB.token(function(t){fbCommit(W,function(ok,st){if(!ok){msg.textContent="Couldn't save ("+st+") – try again in a moment.";return}
+  e.radio=rad.id;e.call=call;e.note=note;e.newR=false;e.dm="man";if(dropOld){XM.radios=XM.radios.filter(function(r){return r.id!=old});FB.del("xmitradios",old,function(){})}
+  else if(moved&&oldR&&oldR.n>1)oldR.n--;
+  [old,rad.id].forEach(function(k){if(XM.hist[k])XM.hist[k].open=false});if(call&&XM.calls.indexOf(call)<0)XM.calls.push(call);
+  if(XM.lastRes&&XM.lastRes.id==e.id){XM.lastRes.rad=rad;XM.lastRes.newR=false}
+  msg.innerHTML='<span style="color:#22c55e">✓ Saved – '+esc(rad.label)+(call?' · station '+esc(call):'')+'</span>'+(moved?' <span class="mut">(press 🧠 Re-learn later to take it out of the old radio\'s learning)</span>':'');xmRender();done&&done()})})}
+function xmAlClick(ev,box,getE,done){var b=ev.target.closest("button,[data-alask]");if(!b)return;var A=box.querySelector(".xmAl"),e=getE();if(!A||!e)return;
+ if(b.hasAttribute("data-alask")){XM.ask=b.checked;store("xm_ask",XM.ask?"1":"0");return}
+ if(b.dataset.alplay){var s=e[b.dataset.alplay];if(s)xmPlayB64(s,16000);return}
+ if(b.dataset.alsave)return xmAlSave(A,e,done);if(b.dataset.alskip)return done&&done()}
+/* latest result: allocate form inline */
+var _xmRenderLast345=xmRenderLast;xmRenderLast=function(){_xmRenderLast345();var R=XM.lastRes;if(!R)return;var e=xmFindTx(R.id),b=$("xmLast").querySelector(".info");if(!e||!b)return;
+ b.insertAdjacentHTML("beforeend",xmAlForm(e,"last"));xmAlMount(b,e);xmCallsLoad()};
+$("xmLast").addEventListener("click",function(ev){xmAlClick(ev,$("xmLast"),function(){return XM.lastRes&&xmFindTx(XM.lastRes.id)})});
+$("xmLast").addEventListener("change",function(ev){if(ev.target.hasAttribute("data-alask")){XM.ask=ev.target.checked;store("xm_ask",XM.ask?"1":"0")}});
+/* the pop-up */
+function xmPopShow(){var id=XM.popQ[0],e=id&&xmFindTx(id);if(!e){XM.popQ.shift();if(XM.popQ.length)return xmPopShow();$("xmPop").hidden=true;return}
+ var R=XM.radios.filter(function(r){return r.id==e.radio})[0];$("xmPopQ").textContent=XM.popQ.length>1?(XM.popQ.length-1)+" more waiting":"";
+ $("xmPopB").innerHTML='<div class="small"><b>'+esc(xmWhen(e.at))+'</b> – '+(e.newR?'🆕 not like any saved radio':'looks like <b>'+esc(R?R.label:"?")+'</b> ('+xmSim(e.d)+'% match)')+'</div><div class="small mut">'+esc(xmFeat(e.F||{}))+'</div>'+xmAlForm(e,"pop");
+ xmAlMount($("xmPopB"),e);xmCallsLoad();$("xmPop").hidden=false;var c=$("xmPopB").querySelector('[data-alf="call"]');if(c&&!document.activeElement.closest("#xmPop"))try{c.focus({preventScroll:true})}catch(x){}}
+function xmPopNext(){XM.popQ.shift();if(XM.popQ.length)xmPopShow();else $("xmPop").hidden=true;try{xmRenderLast()}catch(e){}}
+$("xmPopB").addEventListener("click",function(ev){xmAlClick(ev,$("xmPopB"),function(){return xmFindTx(XM.popQ[0])},xmPopNext)});
+$("xmPopB").addEventListener("change",function(ev){if(ev.target.hasAttribute("data-alask")){XM.ask=ev.target.checked;store("xm_ask",XM.ask?"1":"0")}});
+$("xmPopX").onclick=function(){XM.popQ=[];$("xmPop").hidden=true};
+document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&!$("xmPop").hidden){XM.popQ=[];$("xmPop").hidden=true}});
+var _xmFile345=xmFile;xmFile=function(F,snd){var r=_xmFile345.apply(this,arguments);try{if(XM.on&&XM.ask&&XM.lastRes){XM.popQ.push(XM.lastRes.id);if(XM.popQ.length==1)xmPopShow();else $("xmPopQ").textContent=(XM.popQ.length-1)+" more waiting"}}catch(e){}return r};
+/* transmission rows: station callsign + Allocate button */
+var _xmTxRow345=xmTxRow;xmTxRow=function(e,inHist){var h=_xmTxRow345(e,inHist);if(e.call)h=h.replace('· heard by <b>','· 📡 station <b>'+esc(e.call)+'</b> · heard by <b>');if(e.dm=="man"){var rr=XM.radios.filter(function(r){return r.id==e.radio})[0];h=h.replace(/ · (match \d+%|new radio)<\/span>/,' · 🏷️ allocated'+(rr?' to '+esc(rr.label):'')+'</span>')}return h.replace('<div class="xmBtns">','<div class="xmBtns"><button class="btn sm alt" data-xalloc="'+esc(e.id)+'" title="Allocate to a radio / station">🏷️</button>')};
+var _xmRowsClick345=$("xmLog").onclick;$("xmRadios").onclick=$("xmLog").onclick=function(ev){var b=ev.target.closest("[data-xalloc]");if(b){var id=b.dataset.xalloc;XM.popQ=XM.popQ.filter(function(x){return x!=id});XM.popQ.unshift(id);xmPopShow();return}return _xmRowsClick345.apply(this,arguments)};
+/* v3.45 (Pete 15:43): clear the last hour's XMIT data (or 24 h / everything) so a session can start clean;
+   then every radio is re-learnt from what's left and radios with nothing left are removed. */
+function xmRebuild(msgEl,cb){var all=[];FB.token(function(t){if(!t){msgEl.textContent="No connection.";return cb&&cb(false)}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
+ (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=at"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
+  if(!ok){msgEl.textContent="Couldn't load the history.";return cb&&cb(false)}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}all.push({r:e.radio,F:F,at:e.at})});
+  if(j&&j.nextPageToken&&all.length<5000)return page(j.nextPageToken);
+  var by={};all.sort(function(p,q){return String(p.at).localeCompare(String(q.at))}).forEach(function(e){if(e.F)(by[e.r]=by[e.r]||[]).push(e)});var W=[],gone=0,kept=0;
+  XM.radios.slice().forEach(function(r){var L=by[r.id];if(!L||!L.length){W.push({delete:fbDoc("xmitradios/"+r.id)});XM.radios=XM.radios.filter(function(x){return x.id!=r.id});gone++;return}
+   var P=null;L.forEach(function(e,i){var c=JSON.parse(JSON.stringify(e.F));delete c.sd;delete c.sdn;P=i?xmMean(P,c,i):c});if(L.length==1)P.sdn=1;r.F=P;r.n=L.length;r.first=L[0].at;r.last=L[L.length-1].at;kept++;
+   W.push({update:{name:fbDoc("xmitradios/"+r.id),fields:FB.enc({f:JSON.stringify(P).slice(0,3000),n:String(L.length),first:String(r.first).slice(0,30),last:String(r.last).slice(0,30)})},updateMask:{fieldPaths:["f","n","first","last"]}})});
+  var fail=0,go=function(){if(!W.length)return cb&&cb(true,{tx:all.length,kept:kept,gone:gone,fail:fail});var part=W.splice(0,200);fbCommit(part,function(ok){if(!ok)fail+=part.length;go()})};go()})})()})}
+$("xmRelearn").onclick=function(){if(!FB.admin)return;var b=this,T=$("xmRelT");b.disabled=true;T.textContent="Loading all transmissions…";
+ xmRebuild(T,function(ok,s){b.disabled=false;if(ok)T.textContent="✓ Re-learnt "+s.kept+" radio"+(s.kept==1?"":"s")+" from "+s.tx+" transmissions"+(s.gone?", removed "+s.gone+" with none left":"")+(s.fail?" ("+s.fail+" not saved)":"")+".";xmRender()})};
+(function(){var b=$("xmRelearn");if(b&&!$("xmClr"))b.insertAdjacentHTML("afterend",' <select id="xmClrW" class="small" style="width:auto"><option value="1">last hour</option><option value="24">last 24 hours</option><option value="0">everything</option></select><button class="btn sm alt" id="xmClr" style="border-color:#ef4444;color:#fca5a5">🧹 Clear</button>')})();
+$("xmClrW").onchange=function(){$("xmClr").textContent="🧹 Clear"};
+$("xmClr").onclick=function(){if(!FB.admin)return;var b=this,T=$("xmRelT"),h=+$("xmClrW").value,what=h==1?"the last hour":h==24?"the last 24 hours":"ALL";
+ if(b.textContent!="Tap again to clear"){b.textContent="Tap again to clear";T.textContent="This permanently deletes every XMIT ID transmission from "+what+(h?"":" (all radios too)")+" for all admins. Radios are then re-learnt from what's left.";return}
+ b.disabled=true;b.textContent="🧹 Clear";T.textContent="Finding transmissions…";var cut=h?new Date(Date.now()-h*3600000).toISOString():"1970-01-01T00:00:00Z";
+ FB.token(function(t){if(!t){b.disabled=false;T.textContent="No connection.";return}
+  FB.json(FB.base+":runQuery?key="+FB.key,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"xmitlog"}],
+   where:{fieldFilter:{field:{fieldPath:"at"},op:"GREATER_THAN_OR_EQUAL",value:{timestampValue:cut}}},select:{fields:[{fieldPath:"radio"}]},limit:5000}})},function(ok,j){
+   if(!ok||!Array.isArray(j)){b.disabled=false;T.textContent="Couldn't find them.";return}var ids=j.filter(function(x){return x.document}).map(function(x){return x.document.name.split("/").pop()});
+   var W=ids.map(function(id){return{delete:fbDoc("xmitlog/"+id)}}),n=ids.length,fail=0;T.textContent="Deleting "+n+" transmission"+(n==1?"":"s")+"…";
+   var go=function(){if(W.length){var part=W.splice(0,200);return fbCommit(part,function(ok){if(!ok)fail+=part.length;go()})}
+    XM.log=XM.log.filter(function(e){return ids.indexOf(e.id)<0});XM.hist={};XM.popQ=[];$("xmPop").hidden=true;if(XM.lastRes&&ids.indexOf(XM.lastRes.id)>=0){XM.lastRes=null;$("xmLast").innerHTML=""}
+    T.textContent="Deleted "+(n-fail)+" transmission"+(n-fail==1?"":"s")+". Re-learning the radios…";
+    xmRebuild(T,function(ok,s){b.disabled=false;T.textContent="✓ Cleared "+(n-fail)+" transmission"+(n-fail==1?"":"s")+" from "+what+(fail?" ("+fail+" couldn't be deleted)":"")+(ok?". "+s.kept+" radio"+(s.kept==1?"":"s")+" kept and re-learnt, "+s.gone+" removed.":".");XM.loadT=0;xmLoad(true);xmRender()})};go()})})};
 </script>
 </body></html>
