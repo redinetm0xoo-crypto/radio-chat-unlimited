@@ -119,6 +119,7 @@ footer button{background:none;border:0;color:var(--acc);font-size:13px;text-deco
 #locMap .box{position:absolute;border:2px solid #ef4444;background:rgba(239,68,68,.12);pointer-events:none}
 #locMap .lab{position:absolute;color:#b91c1c;font-weight:800;font-size:13px;background:rgba(255,255,255,.75);padding:1px 4px;border-radius:4px;pointer-events:none}
 #apMapBox img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}
+.acas{color:#a78bfa;font-weight:700;font-size:13px}
 #apMapBox .apm{position:absolute;transform:translate(-50%,-100%);background:#f5a524;color:#111;font-weight:800;font-size:12px;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4);text-decoration:none}
 #apMapBox .apm:after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#f5a524}
 #apMapBox .apz{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
@@ -754,13 +755,7 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
  <h2 style="margin:12px 4px 6px">App users on APRS</h2>
  <div id="apMapBox" style="position:relative;height:60vh;min-height:320px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#dde;margin-bottom:12px;touch-action:none"></div>
  <div class="mut small" style="margin:-6px 4px 12px">You (red dot) and app users found on APRS (orange). Updates every minute while this tab is open. Drag to move, + / − to zoom, tap a callsign to see it on aprs.fi. Positions from <a href="https://aprs.fi/" target="_blank">aprs.fi</a>.</div>
- <div class="card">
-  <h2>aprs.fi API key</h2>
-  <div class="mut small">The app has a built-in aprs.fi key (with aprs.fi's OK) to look up app users' APRS positions – callsign and -1 … -9 – for the Activity tab. Positions are shared with everyone and refreshed at most every 5 minutes. You only need your own key if the built-in one stops working (aprs.fi › My account › API key).</div>
-  <div class="row" style="margin-top:8px"><input id="apKey" maxlength="40" placeholder="Optional: your own aprs.fi API key" autocomplete="off"></div>
-  <div class="btns"><button class="btn sm" id="apKeySave">Save key</button><button class="btn sm alt" id="apNow">Look up positions now</button></div>
-  <div id="apMsg" class="small" style="margin-top:6px"></div>
- </div>
+ <div id="apMsg" class="mut small" style="margin:0 4px 12px"></div>
 </section>
 <section id="asl" hidden>
  <div class="card">
@@ -2316,10 +2311,7 @@ var _showTab37=showTab;showTab=function(t){_showTab37(t);if(t=="exam")exSetup()}
 var AP={near:25,ssids:["","-1","-2","-3","-4","-5","-6","-7","-8","-9"],users:{},pos:{},busy:false,lastRun:+store("ap_last")||0,mapKey:""};
 /* Pete's (M0PTN) aprs.fi key is built in - aprs.fi confirmed this is fine (24 Nov 2026). A key typed in the box overrides it. */
 var AP_KEY_DEFAULT="209605.7aHWBxNlpG57c1";
-function apKey(){return(store("aprs_key")||"").trim()||AP_KEY_DEFAULT}
-$("apKey").value=(store("aprs_key")||"").trim();
-$("apKeySave").onclick=function(){var k=$("apKey").value.trim();store("aprs_key",k);$("apMsg").textContent=k?"✓ Your key saved on this device.":"Using the app's built-in key.";if(k){AP.lastRun=0;AP.fbAt=0;apRefresh(true)}};
-$("apNow").onclick=function(){AP.lastRun=0;AP.fbAt=0;apRefresh(true)};
+function apKey(){return AP_KEY_DEFAULT}   /* v3.51: own keys removed – always the built-in key */
 function apMyPos(){if(lastPos)return{lat:lastPos.lat,lon:lastPos.lon,src:"you"};var me=QZ.call&&AP.pos[baseCall(QZ.call)];if(me)return{lat:me.lat,lon:me.lng,src:"your APRS ("+me.n+")"};return null}
 function apZoom(lat,w){var z=Math.log(156543.03*Math.cos(lat*Math.PI/180)*w/40234)/Math.LN2;return Math.max(3,Math.min(18,Math.round(z)))}
 function apAprsUrl(){var P=apMyPos()||homePos();return"https://aprs.fi/?lat="+(+P.lat).toFixed(4)+"&lng="+(+(P.lon!=null?P.lon:P.lng)).toFixed(4)+"&z="+apZoom(P.lat,Math.min(window.innerWidth||400,1000))+"&timerange=3600"}
@@ -2410,12 +2402,14 @@ if(curTab=="act")setTimeout(function(){apRefresh(false)},3000);
 </script>
 <script>
 /* --- v3.11: on-air boxes grouped by frequency + mode; mode preselected from the frequency; 5 named nets --- */
+function acIsAS(d){return String(d&&d.mode||"").toUpperCase()=="ALLSTAR"?1:0}
 function acGroupRender(){var M=acMineOf(AC.list),O=AC.list.filter(function(d){return M.indexOf(d)<0}),G=[],idx={};
- O.forEach(function(d){var k=acFmt(d.freq)+"|"+String(d.mode||"").toUpperCase();if(idx[k]==null){idx[k]=G.length;G.push([])}G[idx[k]].push(d)});
+ O.forEach(function(d){var md=String(d.mode||"").toUpperCase(),k=acFmt(d.freq)+"|"+(md=="ALLSTAR"?"FM":md);   /* v3.51: AllStar listeners share the FM box */if(idx[k]==null){idx[k]=G.length;G.push([])}G[idx[k]].push(d)});
+ G.forEach(function(g){g.sort(function(a,b){return acIsAS(a)-acIsAS(b)})});
  $("acNow").innerHTML=G.map(function(g){var d=g[0],l=acLabel(d),nets=[];g.forEach(function(x){ntNetsOf(x.call).forEach(function(id){if(nets.indexOf(id)<0)nets.push(id)})});
   var notes=g.filter(function(x){return x.note});
   return'<div class="post acc"><div class="fq">'+esc(acFmt(d.freq))+' <span style="font-size:15px">MHz '+esc(d.mode||"")+'</span></div>'+(l?'<div style="font-weight:700;color:#f5a524">'+esc(l)+'</div>':'')+
-  '<div>'+g.map(function(x){return'<b class="accall">'+esc(x.call)+'</b>'+(x.name?' ('+esc(x.name)+')':'')}).join(", ")+(g.length>1?' <span class="mut small">· '+g.length+' on here</span>':'')+'</div>'+
+  '<div>'+g.map(function(x){return'<b class="accall">'+esc(x.call)+'</b>'+(acIsAS(x)&&!acIsAS(d)?' <span class="acas">(AllStar)</span>':'')+(x.name?' ('+esc(x.name)+')':'')}).join(", ")+(g.length>1?' <span class="mut small">· '+g.length+' on here</span>':'')+'</div>'+
   (notes.length?'<div class="small mut">'+notes.map(function(x){return(g.length>1?esc(x.call)+': ':'')+esc(x.note)}).join(" · ")+'</div>':'')+
   '<div class="by">'+adAgo(d.at)+'</div>'+
   '<div class="btns" style="margin-top:6px"><button class="btn sm alt" data-join="'+esc(d.freq)+'" data-mode="'+esc(d.mode||"")+'">Join them on '+esc(acFmt(d.freq))+'</button>'+
@@ -2444,7 +2438,7 @@ ntNames(function(){if(typeof ntSelRender=="function")ntSelRender();if(curTab=="a
 /* --- v3.12: Alerts (v3.13: Notifications section inside Settings, master switch only, all HF band groups) - each user chooses propagation / APRS / on-air alerts (logic in alerts.js) --- */
 var AL={p:loadJSON("alerts",{}),busy:false};
 function alPrefs(){var P={},k;for(k in ALR.DEF)P[k]=ALR.DEF[k];for(k in AL.p)P[k]=AL.p[k];P.call=QZ.call||"";P.ver=APP_VERSION;P.app=IS_APP?1:0;P.uid=(FB.auth&&FB.auth.uid)||"";
- if(lastPos){P.lat=+lastPos.lat.toFixed(3);P.lon=+lastPos.lon.toFixed(3)}var ok=(store("aprs_key")||"").trim();if(ok)P.key=ok;else delete P.key;return P}
+ if(lastPos){P.lat=+lastPos.lat.toFixed(3);P.lon=+lastPos.lon.toFixed(3)}delete P.key;return P}
 function alSync(){var P=alPrefs();store("alerts",JSON.stringify(AL.p));if(IS_APP){try{prompt("rcu:xpref:alerts="+JSON.stringify(P))}catch(e){}}}
 function alState(){if(IS_APP){try{return JSON.parse(prompt("rcu:xget:astate")||"{}")}catch(e){return{}}}return loadJSON("astate",{})}
 function alSave(st){if(IS_APP){try{prompt("rcu:xpref:astate="+JSON.stringify(st))}catch(e){}}else store("astate",JSON.stringify(st))}
@@ -4308,7 +4302,7 @@ var _acRender349=acRender;acRender=function(){var r=_acRender349.apply(this,argu
  Array.prototype.forEach.call(document.querySelectorAll("#acNow .post"),function(el){var b=el.querySelector("[data-acoffj]");if(!b||el.querySelector("b.acme"))return;
   var m=M.filter(function(d){return d.id==b.getAttribute("data-acoffj")})[0],B=el.querySelectorAll("b.accall");if(!m||!B.length)return;
   var row=B[0].parentNode,n=B.length+1,sp=Array.prototype.filter.call(row.querySelectorAll("span"),function(s){return/on here/.test(s.textContent)})[0];
-  if(sp)sp.remove();while(row.lastChild&&row.lastChild.nodeType==3&&!row.lastChild.textContent.trim())row.removeChild(row.lastChild);row.insertAdjacentHTML("beforeend",', <b class="acme" style="color:#22c55e">'+esc(m.call||QZ.call||"Me")+'</b> <span class="mut small">· '+n+' on here</span>')})}catch(e){}return r};
+  if(sp)sp.remove();while(row.lastChild&&row.lastChild.nodeType==3&&!row.lastChild.textContent.trim())row.removeChild(row.lastChild);row.insertAdjacentHTML("beforeend",', <b class="acme" style="color:#22c55e">'+esc(m.call||QZ.call||"Me")+'</b>'+(acIsAS(m)&&!/AllStar/i.test((el.querySelector(".fq")||{}).textContent||"")?' <span class="acas">(AllStar)</span>':'')+' <span class="mut small">· '+n+' on here</span>')})}catch(e){}return r};
 try{acRender()}catch(e){}
 /* v3.49 (Pete 18:55): 🎓 Learn gets a ✕ Cancel button – stops learning and deletes the receptions filed in this
    learning session (a radio made for it goes too); radios are re-learnt from what's left. */
@@ -4334,7 +4328,7 @@ var LS={pos:null,src:store("loc_src")||"dev",fix:loadJSON("loc_fix",null),grid:s
 var LS_NAMES={dev:"Phone location",gps:"GPS",aprs:"My APRS position",grid:"My grid square",fix:"Typed position",map:"Picked on the map"};
 (function(){var pin=$("pinSet"),card=pin&&pin.closest(".card");if(!card||$("locSrcCard"))return;
  card.insertAdjacentHTML("afterend",'<div class="card" id="locSrcCard"><h2>📍 My location</h2>'+
-  '<div class="mut small">Where your location comes from – used for the distance at the top, Locator, repeaters near you, APRS nearby and LOS.</div>'+
+  '<div class="mut small">Where your location comes from – used for the distance at the top, Locator, repeaters near you, APRS nearby and LOS. <b>This setting is for this device only</b> – each phone or computer keeps its own.</div>'+
   '<select id="locSrc" style="margin-top:8px"><option value="dev">Phone location (Wi-Fi / mobile network – quick, saves battery)</option><option value="gps">GPS (most accurate, uses more battery)</option><option value="aprs">My APRS position (last one heard)</option><option value="grid">My grid square (locator)</option><option value="fix">Type latitude / longitude</option><option value="map">Pick it on a map</option></select>'+
   '<div id="locFixBox" hidden style="margin-top:8px"><div class="row" style="gap:6px;flex-wrap:wrap"><input id="locLat" inputmode="decimal" placeholder="Latitude e.g. 52.30690" style="flex:1;min-width:130px"><input id="locLon" inputmode="decimal" placeholder="Longitude e.g. -1.94154" style="flex:1;min-width:130px"></div>'+
   '<button class="btn sm" id="locFixGo" style="margin-top:6px">Save</button></div>'+
@@ -4411,5 +4405,148 @@ $("distBtn").onclick=function(){$("distInfo").hidden=true;showTab("set");var c=$
 $("distBtn").title="Your location – tap to choose where it comes from";
 var _showTab350=showTab;showTab=function(t){_showTab350.apply(this,arguments);if(t=="set")locSrcUi()};
 locSrcUi();if(LS.src!="dev")locate();
+/* ===== v3.51 (Pete 29 Nov 19:11-19:22) ===== */
+/* (6) own aprs.fi keys removed - forget any saved one (also from the Android alerts) */
+try{if(store("aprs_key")!=null){localStorage.removeItem("aprs_key");if(typeof alSync=="function")alSync()}}catch(e){}
+
+/* ---------- (5) shared locations: locs/<uid> = {call,name,lat,lon,src,at}, rounded to ~100 m, only while "Show me on maps" is on ---------- */
+var LC={share:store("loc_share")!="0",sent:null,sentT:0,busy:false,list:[],byCall:{},byUid:{},t:0,loading:false,wait:[]};
+(function(){var st=$("locSrcSt");if(!st||$("locOnMap"))return;
+ st.insertAdjacentHTML("afterend",'<label class="row" style="align-items:center;justify-content:flex-start;gap:10px;margin-top:10px;font-weight:700"><input type="checkbox" id="locOnMap" style="width:20px;height:20px;flex:none;margin:0"> Show me on maps</label>'+
+  '<div class="mut small">Other app users see you (rounded to about 100 m) on the On air now and Net maps and in LOS. Each device shares its own position (the newest one is shown if you use the app on more than one). Turn it off to remove this device\'s position – but if you\'re showing on APRS, that position is public anyway and is shown instead.</div><div id="locOnMapMsg" class="small"></div>')})();
+$("locOnMap").checked=LC.share;
+function lcRound(v){return(Math.round(v*1000)/1000).toFixed(3)}
+function lcPush(force){if(!LC.share||!lastPos||!QZ.call||LC.busy)return;var P=lastPos,la=lcRound(P.lat),lo=lcRound(P.lon),src=String(P.src||LS.src||"dev").slice(0,12),k=la+","+lo+","+baseCall(QZ.call)+","+src;
+ var now=Date.now();if(!force&&LC.sent==k&&now-LC.sentT<6*3600e3)return;if(!force&&now-LC.sentT<60e3&&LC.sent)return setTimeout(function(){lcPush()},61e3-(now-LC.sentT));
+ LC.busy=true;FB.token(function(t){if(!t){LC.busy=false;return}var uid=FB.auth.uid;
+  fbCommit([{update:{name:fbDoc("locs/"+uid),fields:FB.enc({call:baseCall(QZ.call).slice(0,12),name:(store("my_name")||"").slice(0,60),lat:la,lon:lo,src:src})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok){
+   LC.busy=false;if(ok){LC.sent=k;LC.sentT=Date.now();LC.t=0}})})}
+function lcOff(cb){FB.token(function(t){if(!t)return cb&&cb(false);FB.del("locs",FB.auth.uid,function(ok){if(ok){LC.sent=null;LC.t=0}cb&&cb(ok)})})}
+$("locOnMap").onchange=function(){var on=this.checked,m=$("locOnMapMsg");LC.share=on;store("loc_share",on?"1":"0");
+ if(on){m.textContent="";LC.sent=null;lcPush(true);m.textContent=lastPos?"✓ Shown on maps.":"Shown on maps once your location is known."}
+ else{m.textContent="Removing…";lcOff(function(ok){m.textContent=ok?"✓ Removed – you're not shown on maps.":"Couldn't remove it – no connection? It will retry."; if(!ok)LC.retryOff=1})}};
+/* the shared position belongs to this device: logging out removes it (the location setting itself stays on the device) */
+(function(){var b=$("cmLogout");if(!b)return;var o=b.onclick;b.onclick=function(){if(b.textContent=="Tap again to log out"){try{lcOff(function(){})}catch(e){}LC.sent=null}return o.apply(this,arguments)}})();
+var _locSetPos351=locSetPos;locSetPos=function(){var r=_locSetPos351.apply(this,arguments);try{lcPush()}catch(e){}return r};
+setInterval(function(){try{if(LC.share)lcPush();else if(LC.retryOff)lcOff(function(ok){if(ok)LC.retryOff=0})}catch(e){}},5*60e3);
+setTimeout(function(){try{if(LC.share)lcPush()}catch(e){}},6000);
+/* everyone's shared positions (one small read, at most once a minute, only when a map / LOS needs it) */
+function lcLoad(cb,force){if(!force&&Date.now()-LC.t<60e3)return cb&&cb();LC.wait.push(cb);if(LC.loading)return;LC.loading=true;
+ FB.token(function(t){FB.json(FB.base+"/locs?pageSize=300&key="+FB.key,t?{headers:{Authorization:"Bearer "+t},cache:"no-store"}:{cache:"no-store"},function(ok,j){LC.loading=false;
+  if(ok){LC.t=Date.now();LC.list=[];LC.byCall={};LC.byUid={};((j&&j.documents)||[]).map(FB.dec).forEach(function(d){var la=parseFloat(d.lat),lo=parseFloat(d.lon);if(!isFinite(la)||!isFinite(lo))return;
+   var e={uid:d.id,call:String(d.call||"").toUpperCase(),name:d.name||"",lat:la,lon:lo,src:d.src||"",at:d.at||""};if(Date.now()-new Date(e.at)>30*864e5)return;LC.list.push(e);LC.byUid[e.uid]=e;
+   var o=LC.byCall[e.call];if(!o||String(e.at)>String(o.at))LC.byCall[e.call]=e})}
+  var W=LC.wait;LC.wait=[];W.forEach(function(f){try{f&&f()}catch(e){}})})})}
+function lcAgo(at){var s=(Date.now()-new Date(at))/1000;return isFinite(s)?apAge(Math.max(0,s)):""}
+/* where is this station? shared location, else APRS (last week) - me = my own chosen location */
+function lcWhere(call,uid){var c=baseCall(call);
+ if(QZ.call&&c==baseCall(QZ.call)&&lastPos)return{lat:lastPos.lat,lon:lastPos.lon,how:"you",me:true};
+ var e=(uid&&LC.byUid[uid])||LC.byCall[c];if(e)return{lat:e.lat,lon:e.lon,how:"shared "+lcAgo(e.at)};
+ var a=AP.pos&&AP.pos[c];if(a&&isFinite(a.lat)&&Date.now()/1000-a.t<7*86400)return{lat:+a.lat,lon:+a.lng,how:"APRS "+(a.n||c)+" "+apAge(Date.now()/1000-a.t)};
+ return null}
+
+/* ---------- small tile map used by the On air, Net maps: pins with labels, drag to move, +/- zoom ---------- */
+function lmDraw(el,P,keep){var W=el.offsetWidth||340,H=el.offsetHeight||300,v=el._lm||{};
+ if(!keep||!v.c||!v.user){v.user=false;var pts=P.filter(function(p){return p.lat!=null}),z=13;if(!pts.length){v.c={lat:REDDITCH.lat,lon:REDDITCH.lon};v.z=9}
+  else{var la0=Math.min.apply(null,pts.map(function(p){return p.lat})),la1=Math.max.apply(null,pts.map(function(p){return p.lat})),lo0=Math.min.apply(null,pts.map(function(p){return p.lon})),lo1=Math.max.apply(null,pts.map(function(p){return p.lon}));
+   for(z=14;z>4;z--){var a=mPx(la1,lo0,z),b=mPx(la0,lo1,z);if(b.x-a.x<W-110&&b.y-a.y<H-70)break}var cc=mPx((la0+la1)/2,(lo0+lo1)/2,z);v.c=losLL(cc.x,cc.y,z);v.z=z}}
+ el._lm=v;el._P=P;var z=v.z,N=Math.pow(2,z),ctr=mPx(v.c.lat,v.c.lon,z),x0=ctr.x-W/2,y0=ctr.y-H/2,h="";
+ for(var tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++)for(var ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++){if(ty<0||ty>=N)continue;
+  h+='<img alt="" draggable="false" src="https://tile.openstreetmap.org/'+z+'/'+((tx%N+N)%N)+'/'+ty+'.png" style="position:absolute;width:256px;height:256px;max-width:none;left:'+Math.round(tx*256-x0)+'px;top:'+Math.round(ty*256-y0)+'px">'}
+ P.forEach(function(p){if(p.lat==null)return;var q=mPx(p.lat,p.lon,z),x=q.x-x0,y=q.y-y0;if(x<-80||y<-30||x>W+80||y>H+30)return;
+  h+='<span style="position:absolute;left:'+Math.round(x)+'px;top:'+Math.round(y)+'px;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:'+(p.col||"#f5a524")+';border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)"></span>'+
+   '<span title="'+esc(p.tip||"")+'" style="position:absolute;left:'+Math.round(x)+'px;top:'+Math.round(y-8)+'px;transform:translate(-50%,-100%);background:'+(p.col||"#f5a524")+';color:'+(p.fg||"#111")+';font-weight:800;font-size:12px;padding:1px 5px;border-radius:5px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4)">'+esc(p.label)+'</span>'});
+ h+='<div style="position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:4px"><button class="btn sm alt" data-lmz="1">+</button><button class="btn sm alt" data-lmz="-1">−</button><button class="btn sm alt" data-lmz="0" title="Fit everyone">⤢</button></div>'+
+  '<div style="position:absolute;left:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.75);color:#111;padding:0 3px;border-radius:3px">© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a></div>';
+ el.innerHTML=h;
+ if(!el._lmEv){el._lmEv=1;var st=null,raf=0;
+  el.addEventListener("click",function(e){var b=e.target.closest("[data-lmz]");if(!b)return;e.stopPropagation();var d=+b.dataset.lmz;if(!d){lmDraw(el,el._P,false);return}el._lm.z=Math.max(4,Math.min(18,el._lm.z+d));el._lm.user=true;lmDraw(el,el._P,true)});
+  el.addEventListener("pointerdown",function(e){if(e.target.closest("[data-lmz],a"))return;st={x:e.clientX,y:e.clientY,c:el._lm.c};try{el.setPointerCapture(e.pointerId)}catch(x){}});
+  el.addEventListener("pointermove",function(e){if(!st)return;var dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)+Math.abs(dy)<4)return;var z=el._lm.z,c=mPx(st.c.lat,st.c.lon,z);el._lm.c=losLL(c.x-dx,c.y-dy,z);el._lm.user=true;if(!raf)raf=requestAnimationFrame(function(){raf=0;lmDraw(el,el._P,true)})});
+  var end=function(){st=null};el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end)}}
+function lmPoints(list){/* list = [{call,uid,cur,out}] -> pins + unknown */var P=[],U=[],seen={};
+ list.forEach(function(x){var c=baseCall(x.call);if(!c||seen[c])return;seen[c]=1;var w=lcWhere(x.call,x.uid);
+  if(!w){U.push(x.call);return}P.push({lat:w.lat,lon:w.lon,label:x.call+(x.as?" (AllStar)":""),tip:w.how,col:w.me?"#ef4444":x.cur?"#22c55e":x.out?"#94a3b8":"#f5a524",fg:w.me?"#fff":"#111"})});
+ return{P:P,U:U}}
+
+/* ---------- (2) On air now: 🗺 Show map on each frequency box ---------- */
+AC.maps=AC.maps||{};
+function acBoxList(el){var fq=el.querySelector(".fq"),v=fq&&acFreqOf(fq.textContent);if(v==null)return[];var calls=Array.prototype.map.call(el.querySelectorAll("b.accall,b.acme"),function(b){return b.textContent.trim()});
+ return(AC.list||[]).filter(function(d){return acSame(acFreqOf(d.freq),v)&&calls.indexOf(d.call)>=0}).map(function(d){return{call:d.call,uid:String(d.id).replace(/_[23]$/,""),as:acIsAS(d)}})}
+function acMapFill(el,k){var box=el.querySelector(".acMapW");if(!box)return;var r=lmPoints(acBoxList(el)),mp=box.querySelector(".acMap");
+ lmDraw(mp,r.P,!!mp._lm);box.querySelector(".acMapU").textContent=r.U.length?"Location unknown: "+r.U.join(", ")+" (not sharing their location and not on APRS).":""}
+var _acRender351=acRender;acRender=function(){var r=_acRender351.apply(this,arguments);try{
+ Array.prototype.forEach.call(document.querySelectorAll("#acNow .post"),function(el){var fq=el.querySelector(".fq"),bt=el.querySelector(".btns");if(!fq||!bt||bt.querySelector("[data-acmap]"))return;
+  var k=fq.textContent.replace(/\s+/g," ").trim();el.dataset.acmk=k;var open=!!AC.maps[k];
+  bt.insertAdjacentHTML("beforeend",'<button class="btn sm alt" data-acmap="1">'+(open?"Hide map":"🗺 Show map")+'</button>');
+  if(open){el.insertAdjacentHTML("beforeend",'<div class="acMapW" style="margin-top:8px"><div class="acMap" style="position:relative;height:280px;overflow:hidden;border-radius:10px;background:#dde;touch-action:none"></div><div class="acMapU mut small" style="margin-top:4px"></div></div>');
+   var mp=el.querySelector(".acMap");if(AC.maps[k].v)mp._lm=AC.maps[k].v;acMapFill(el,k);AC.maps[k].v=mp._lm}})}catch(e){}return r};
+$("acNow").addEventListener("click",function(e){var b=e.target.closest("[data-acmap]");if(!b)return;e.stopPropagation();var el=b.closest(".post"),k=el.dataset.acmk;
+ if(AC.maps[k]){delete AC.maps[k];acRender();return}AC.maps[k]={};lcLoad(function(){acRender()},true);try{apLoadFb(function(){})}catch(x){}acRender()},true);
+/* keep the view when someone pans/zooms */
+$("acNow").addEventListener("pointerup",function(e){var m=e.target.closest(".acMap");if(!m)return;var el=m.closest(".post");if(el&&AC.maps[el.dataset.acmk])AC.maps[el.dataset.acmk].v=m._lm});
+$("acNow").addEventListener("click",function(e){var m=e.target.closest(".acMap");if(!m)return;var el=m.closest(".post");if(el&&AC.maps[el.dataset.acmk])AC.maps[el.dataset.acmk].v=m._lm});
+
+/* ---------- (1) tap a highlighted quick / recent button = off air on that frequency; (3) GB3XO and GB3XO AllStar either/or ---------- */
+$("acRecent").addEventListener("click",function(e){var b=e.target.closest("button");if(!b||b.className.split(" ").indexOf("on")<0)return;
+ var M=acMineOf(AC.list||[]),hit=null,lab="";
+ if(b.dataset.acq){var q=ACQ.filter(function(x){return x.k==b.dataset.acq})[0];if(!q)return;var v=acFreqOf(q.f());lab=q.t;
+  hit=M.filter(function(d){return acSame(acFreqOf(d.freq),v)&&acIsAS(d)==(q.m=="ALLSTAR"?1:0)})[0]||M.filter(function(d){return acSame(acFreqOf(d.freq),v)})[0]}
+ else if(b.dataset.acr!=null){var rr=ACR[+b.dataset.acr];if(!rr)return;var v2=acFreqOf(rr.f);lab=acFmt(v2);hit=M.filter(function(d){return acSame(acFreqOf(d.freq),v2)})[0]}
+ if(!hit)return;e.stopImmediatePropagation();e.preventDefault();var msg=$("acMsg");b.disabled=true;msg.textContent="Going off air on "+lab+"…";
+ FB.token(function(t){if(!t){b.disabled=false;msg.textContent="No connection.";return}acOffOne(hit.id,function(ok){b.disabled=false;if(!ok){msg.textContent="Couldn't – try again.";return}
+  msg.textContent="✓ Off air on "+lab+".";AC.list=(AC.list||[]).filter(function(d){return d.id!=hit.id});acRender();acLoad()})})},true);
+/* choosing GB3XO when on GB3XO AllStar (or the other way) moves that listing - never both. Also tidy any old double listing. */
+var _acSet351=acSet;acSet=function(freq,mode,note,cb,lab){var v=acFreqOf(freq);return _acSet351(freq,mode,note,function(ok){
+ if(ok&&v!=null){var D=acMineOf(AC.list||[]).filter(function(d){return acSame(acFreqOf(d.freq),v)});if(D.length>1)D.slice(1).forEach(function(d){acOffOne(d.id,function(){})})}cb&&cb(ok)},lab)};
+
+(function(){var st=document.createElement("style");st.textContent="#net.ntSplit:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}#net.ntSplit>#ntSel,#net.ntSplit>#lvNetNote{grid-column:1/-1}#net.ntSplit>#ntL{grid-column:1}#net.ntSplit>#ntR{grid-column:2;position:sticky;top:56px}@media(max-width:820px){#net.ntSplit:not([hidden]){display:block}#net.ntSplit>#ntR{position:static;margin-top:12px}#ntMap{height:60vh!important}}";document.head.appendChild(st)})();
+/* ---------- (5) Net tab: 🗺 Show map - net on the left, map on the right (under it on a phone) ---------- */
+(function(){var sec=$("net");if(!sec||$("ntL"))return;var L=document.createElement("div");L.id="ntL";
+ Array.prototype.slice.call(sec.children).forEach(function(c){if(c.id!="ntSel"&&c.id!="lvNetNote")L.appendChild(c)});sec.appendChild(L);
+ sec.insertAdjacentHTML("beforeend",'<div id="ntR" hidden><div class="card" style="margin-top:0"><div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1" id="ntMapT">🗺 Net map</h3><button class="btn sm alt" id="ntMapX">✕ Close</button></div>'+
+  '<div id="ntMap" style="position:relative;height:70vh;min-height:320px;overflow:hidden;border-radius:10px;background:#dde;margin-top:8px;touch-action:none"></div>'+
+  '<div class="mut small" style="margin-top:6px"><span style="color:#22c55e">●</span> over to · <span style="color:#f5a524">●</span> in the net · <span style="color:#94a3b8">●</span> out · <span style="color:#ef4444">●</span> you. Positions people share (Settings › My location), else APRS.</div>'+
+  '<div id="ntMapU" class="small" style="margin-top:4px;color:#f59e0b"></div></div></div>');
+ var b=$("ntSaveHd");if(b)b.insertAdjacentHTML("afterend",'<button class="btn sm alt" id="ntMapGo">🗺 Show map</button>')})();
+var NTM={on:store("net_map")=="1",timer:null};
+function ntMapRender(keep){if(!NTM.on||$("net").hidden)return;var o=NT.docs[NT.sel]||{rows:[],cur:""},live=o.rows||[];
+ $("ntMapT").textContent="🗺 "+ntLabel(NT.sel)+" – map";
+ var r=lmPoints(live.map(function(x){return{call:x.c,cur:x.c==o.cur&&!x.o,out:!!x.o}}));
+ if(lastPos&&!r.P.some(function(p){return p.col=="#ef4444"}))r.P.push({lat:lastPos.lat,lon:lastPos.lon,label:"You",col:"#ef4444",fg:"#fff"});
+ lmDraw($("ntMap"),r.P,keep!==false&&!!$("ntMap")._lm);$("ntMapU").textContent=r.U.length?"Location unknown: "+r.U.join(", "):(live.length?"":"No stations in this net yet.")}
+function ntMapSet(on){NTM.on=on;store("net_map",on?"1":"0");$("net").classList.toggle("ntSplit",on);$("ntR").hidden=!on;$("ntMapGo").textContent=on?"Hide map":"🗺 Show map";clearInterval(NTM.timer);
+ if(on){$("ntMap")._lm=null;lcLoad(function(){ntMapRender(false)},true);try{apLoadFb(function(){ntMapRender()})}catch(e){}
+  NTM.timer=setInterval(function(){if(!document.hidden&&curTab=="net"&&NTM.on)lcLoad(function(){ntMapRender()})},60e3)}}
+$("ntMapGo").onclick=function(){ntMapSet(!NTM.on)};$("ntMapX").onclick=function(){ntMapSet(false)};
+var _ntRender351=ntRender;ntRender=function(){var r=_ntRender351.apply(this,arguments);try{if(NTM.on){var sel=NT.sel;if(NTM.sel!=sel){NTM.sel=sel;$("ntMap")._lm=null}ntMapRender()}}catch(e){}return r};
+var _showTab351=showTab;showTab=function(t){_showTab351.apply(this,arguments);if(t=="net"&&NTM.on)ntMapSet(true);else if(t!="net")clearInterval(NTM.timer)};
+if(NTM.on&&curTab=="net")ntMapSet(true);
+
+/* ---------- (7) APRS map: your own APRS station too (green) ---------- */
+var _apMap351=apMap;apMap=function(){var r=_apMap351.apply(this,arguments);try{var box=$("apMapBox"),myB=QZ.call?baseCall(QZ.call):"",p=myB&&AP.pos&&AP.pos[myB];
+ var tot=Object.keys(AP.pos).filter(function(c){return apIsUser(c)&&c!=myB}).length;
+ if(p&&isFinite(p.lat)&&APM.c){var W=box.offsetWidth||380,H=box.offsetHeight||360,z=APM.z,ctr=mPx(APM.c.lat,APM.c.lon,z),q=mPx(p.lat,p.lng,z),x=q.x-ctr.x+W/2,y=q.y-ctr.y+H/2,age=Date.now()/1000-p.t;
+  if(x>-60&&y>-20&&x<W+60&&y<H+30)box.insertAdjacentHTML("beforeend",'<a class="apm apmMe" href="'+esc(apCallUrl(p.n))+'" target="_blank" style="left:'+Math.round(x)+'px;top:'+Math.round(y)+'px;background:#22c55e" title="Your APRS station '+esc(p.n)+' · '+esc(apAge(age))+'">'+esc(p.n)+' <span style="font-weight:600;opacity:.75">'+apAge(age).replace(" ago","")+'</span></a>');
+  $("apWho").textContent=$("apWho").textContent.replace(/^(Location is off – centred on Redditch\. )?(\d+) other app users?/,function(m,a,n){return(a||"")+"You + "+n+" other app user"+(n==1?"":"s")})}}catch(e){}return r};
+(function(){var n=$("apMapBox")&&$("apMapBox").nextElementSibling;if(n&&/red dot/.test(n.textContent))n.innerHTML=n.innerHTML.replace("You (red dot) and app users found on APRS (orange).","You (red dot – your location from Settings › My location), your own APRS station (green) and app users found on APRS (orange).")})();
+
+/* ---------- (8) LOS: pick an app user who shares their location ---------- */
+(function(){["A","B"].forEach(function(k){var me=$("los"+k+"Me");if(!me||$("los"+k+"U"))return;me.insertAdjacentHTML("beforebegin",'<select id="los'+k+'U" class="small" style="width:auto;max-width:150px" title="App users sharing their location"><option value="">👥 App users…</option></select>')})})();
+(function(){var g=document.querySelector("#los .losGrid");if(g)g.style.gridTemplateColumns="1fr auto auto"})();
+/* app users with a shared location, plus (v3.51, Pete 19:31) app users not sharing but showing on APRS - APRS is public anyway */
+function lcUsers(){var my=QZ.call?baseCall(QZ.call):"",R={};
+ Object.keys(LC.byCall).forEach(function(c){var e=LC.byCall[c];R[c]={call:c,name:e.name,lat:e.lat,lon:e.lon,how:"shared "+lcAgo(e.at),src:"shared location ("+lcAgo(e.at)+", about 100 m)"}});
+ Object.keys(AP.pos||{}).forEach(function(c){var a=AP.pos[c];if(R[c]||!apIsUser(c)||!isFinite(a.lat)||Date.now()/1000-a.t>7*86400)return;var ag=apAge(Date.now()/1000-a.t);R[c]={call:c,name:"",lat:+a.lat,lon:+a.lng,how:"APRS "+ag,src:"APRS "+(a.n||c)+" ("+ag+")"}});
+ delete R[my];return Object.keys(R).sort().map(function(c){return R[c]})}
+function losUsersFill(){var L=lcUsers();
+ var h='<option value="">👥 App users…</option>'+(lastPos?'<option value="@me">Me (my location)</option>':'')+L.map(function(e){return'<option value="'+esc(e.call)+'">'+esc(e.call+(e.name?" – "+e.name:"")+" ("+e.how+")")+'</option>'}).join("");
+ ["A","B"].forEach(function(k){var s=$("los"+k+"U");if(s)s.innerHTML=h})}
+["A","B"].forEach(function(k){$("los"+k+"U").onchange=function(){var v=this.value;this.value="";if(!v)return;if(v=="@me"){$("los"+k+"Me").click();return}
+ var e=lcUsers().filter(function(x){return x.call==v})[0];if(!e)return;LOS[k]={lat:+e.lat.toFixed(5),lon:+e.lon.toFixed(5),label:e.call,q:"",src:e.src};losShowInputs();LM.c=null;losMap();losRun()}});
+var _losResolve351=losResolve;losResolve=function(q,cb){var Q=String(q||"").trim().toUpperCase().replace(/[^A-Z0-9\/]/g,""),b=baseCall(Q),e=b&&LC.byCall[b];
+ if(e&&!(QZ.call&&b==baseCall(QZ.call)))return cb({lat:+e.lat.toFixed(5),lon:+e.lon.toFixed(5),label:b,src:"shared location ("+lcAgo(e.at)+", about 100 m)"});return _losResolve351.apply(this,arguments)};
+var _showTab351b=showTab;showTab=function(t){_showTab351b.apply(this,arguments);if(t=="los")lcLoad(function(){losUsersFill();try{apLoadFb(losUsersFill)}catch(e){}})};
+if(curTab=="los")lcLoad(losUsersFill);
 </script>
 </body></html>

@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.50";
+var APP_VERSION = "3.51";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.51", date:"29 Nov 2026", items:["Activity: tap a highlighted quick or recent frequency to go off air on it","GB3XO and GB3XO AllStar are either/or – choosing one moves you off the other","On air now: AllStar listeners show \"(AllStar)\" in the same box, and every box has a Show map button","Settings › My location: \"Show me on maps\" – other app users see you (to about 100 m) on the maps and in LOS. If you don't share but you're on APRS, your APRS position is shown instead. Location settings are per device","Net: Show map – the net on the left, everyone in it on a map on the right (under it on a phone)","APRS map: your own APRS station shows in green","LOS: pick any app user who shares their location from a list","The aprs.fi API key box has gone – the app's own key is always used"]},
  {v:"3.50", date:"29 Nov 2026", items:["Settings › My location: choose where your location comes from – phone, GPS, your APRS position, typed latitude/longitude or locator, or a spot picked on a map","Tap the distance at the top right to go straight to it"]},
  {v:"3.49", date:"29 Nov 2026", items:["On air now: when you're on the same frequency, your callsign shows in green and you're counted in \"on here\""]},
  {v:"3.48", date:"29 Nov 2026", items:["On air now: if you're already on that frequency, the Join button becomes Off air – it takes just that frequency off"]},
