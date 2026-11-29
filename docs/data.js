@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.56";
+var APP_VERSION = "3.57";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.57", date:"29 Nov 2026", items:["Small improvements"]},
  {v:"3.56", date:"29 Nov 2026", items:["On air now: with 📻 CAT control on, \"Join them on …\" also sets your radio – including a repeater's shift and tone"]},
  {v:"3.55", date:"29 Nov 2026", items:["Send to radio only tunes your radio – you show on air from it only while 📻 CAT control on Activity is on"]},
  {v:"3.54", date:"29 Nov 2026", items:["Send to radio: repeaters are set to Tone (CTCSS on transmit only), not Tone Squelch"]},
