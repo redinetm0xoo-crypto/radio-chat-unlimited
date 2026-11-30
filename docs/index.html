@@ -2404,7 +2404,7 @@ if(curTab=="act")setTimeout(function(){apRefresh(false)},3000);
 /* --- v3.11: on-air boxes grouped by frequency + mode; mode preselected from the frequency; 5 named nets --- */
 function acIsAS(d){return String(d&&d.mode||"").toUpperCase()=="ALLSTAR"?1:0}
 function acGroupRender(){var M=acMineOf(AC.list),O=AC.list.filter(function(d){return M.indexOf(d)<0}),G=[],idx={};
- O.forEach(function(d){var md=String(d.mode||"").toUpperCase(),k=acFmt(d.freq)+"|"+(md=="ALLSTAR"?"FM":md);   /* v3.51: AllStar listeners share the FM box */if(idx[k]==null){idx[k]=G.length;G.push([])}G[idx[k]].push(d)});
+ O.forEach(function(d){var md=String(d.mode||"").toUpperCase(),k=acFmt(d.freq)+"|"+(md=="ALLSTAR"||md=="FMN"?"FM":md);   /* v3.51: AllStar listeners share the FM box */if(idx[k]==null){idx[k]=G.length;G.push([])}G[idx[k]].push(d)});
  G.forEach(function(g){g.sort(function(a,b){return acIsAS(a)-acIsAS(b)})});
  $("acNow").innerHTML=G.map(function(g){var d=g[0],l=acLabel(d),nets=[];g.forEach(function(x){ntNetsOf(x.call).forEach(function(id){if(nets.indexOf(id)<0)nets.push(id)})});
   var notes=g.filter(function(x){return x.note});
@@ -5047,5 +5047,69 @@ $("bcBX").onclick=function(){if(_bcShown)store("bc_seen",_bcShown.at);$("bcBanne
 bcRender=function(){$("bcList").innerHTML=BC.length?'<div class="mut small">Sent recently:</div>'+BC.map(function(b){return'<div class="post"><div style="white-space:pre-wrap">'+esc(b.text)+'</div><div class="by"><b>'+esc(b.call||"")+'</b> · '+fbWhen(b.at)+' · '+(b.gu=="0"?'members + admins':b.gu=="1"?'👥 guests included':'everyone')+' <button class="btn sm alt" data-bcdel="'+esc(b.id)+'" style="float:right;padding:2px 8px">Delete</button></div></div>'}).join(""):""};
 var _lvApply362=lvApply;lvApply=function(){var r=_lvApply362.apply(this,arguments);try{store("lv_adm",FB.admin?"1":"0");bcBanner()}catch(e){}return r};
 bcLoad(bcBanner);
+/* ===== v3.63 (Pete 30 Nov 20:44): GB3XO is at Redditch Water Tower - 52.2923365, -1.9445187 (IO92AH) - from his Google
+   Maps link. The ukrepeater.net list has it only as 52.3, -1.9 (IO92), so it's overridden here, after the list loads, so
+   future list refreshes can't undo it. Used by everything that places repeaters (distances, maps, On Air "Show map",
+   LOS default B, CAT nearest-repeater lookup). ===== */
+var GB3XO_POS={lat:52.2923365,lon:-1.9445187,loc:"IO92AH"};
+function rpFixGB3XO(){(window.RP||[]).forEach(function(r){if(r.call=="GB3XO"){r.lat=GB3XO_POS.lat;r.lon=GB3XO_POS.lon;r.loc=GB3XO_POS.loc;r.approx=false}})}
+rpFixGB3XO();
+(function(){try{if(LOS&&LOS.B&&LOS.B.q=="GB3XO"){LOS.B.lat=GB3XO_POS.lat;LOS.B.lon=GB3XO_POS.lon}}catch(e){}})();
+
+/* ===== v3.63 (Pete 30 Nov 20:46): FMN (FM narrow). A mode of its own on Activity; read back from the radio; repeaters
+   sent to the radio use the convention UHF (70cm and up) = FMN, VHF = FM. FM and FMN share one On Air box.
+   Yaesu: MD..B = FM-N. Icom: FM (05) with filter FIL2. Kenwood: no FM-narrow CAT command on all models - sends FM. ===== */
+CAT_YM["B"]="FMN";
+(function(){var b=document.querySelector('#acQuickM [data-m="FM"], [data-m="FM"]');if(b&&!document.querySelector('[data-m="FMN"]'))b.insertAdjacentHTML("afterend",'<button data-m="FMN" title="FM narrow">FMN</button>')})();
+var _catRepeater363=catRepeater;catRepeater=function(r){var o=_catRepeater363.apply(this,arguments);if(o&&o.mode=="FM"&&o.f>=300)o.mode="FMN";return o};
+(function(){var y=CATY.set;CATY.set=function(side,o){if(o&&o.mode=="FMN"){var q=Object.assign({},o,{mode:"FM"}),out=y.call(this,side,q),r=catRig(),P=r.dual&&side=="B"?"1":"0",enc=new TextDecoder();
+   return out.map(function(u){var t=enc.decode(u);return t=="MD"+P+"4;"?catTxt("MD"+P+"B;"):u})}return y.apply(this,arguments)};
+ /* Yaesu: OS / CN / CT also apply in FM-N - the driver only adds them for MD 4, so they come from the FM version above */
+ var ip=CATI.parse,is=CATI.set;
+ CATI.set=function(side,o){var out=is.apply(this,arguments);if(o&&o.mode=="FMN")out=out.map(function(u){var a=Array.prototype.slice.call(u);
+   if(a[4]==0x26&&a[5]==0x00&&a[6]==0x05)a[8]=0x02;else if(a[4]==0x06&&a[5]==0x05)a[6]=0x02;return new Uint8Array(a)});return out};
+ CATI.parse=function(u8){var B=(CAT.bin||[]).concat(Array.prototype.slice.call(u8)),a=catIcAddr(),fil={};
+  /* look ahead for the filter in 26 / 04 replies so FM + FIL2/3 reads as FMN */
+  for(var i=0;i+6<B.length;i++)if(B[i]==0xFE&&B[i+1]==0xFE&&B[i+2]==0xE0&&B[i+3]==a){if(B[i+4]==0x26&&B[i+6]==0x05&&B[i+8]>=2&&B[i+8]<=3)fil[B[i+5]?"B":"A"]=1;if(B[i+4]==0x04&&B[i+5]==0x05&&B[i+6]>=2&&B[i+6]<=3)fil.A=1}
+  var r=ip.apply(this,arguments);["A","B"].forEach(function(sd){if(fil[sd]&&CAT.st[sd]&&CAT.st[sd].m=="FM")CAT.st[sd].m="FMN"});return r};
+ var ks=CATK.set;CATK.set=function(side,o){if(o&&o.mode=="FMN"){o=Object.assign({},o,{mode:"FM"});try{catToast("Kenwood: set FM narrow on the radio itself - CAT sends FM")}catch(e){}}return ks.call(this,side,o)}})();
+
+/* ===== v3.63 (Pete 30 Nov 20:51): UK Repeaters - "📻 Send to radio" tick box. On: tapping a repeater to expand it in the
+   List, or tapping one on the Map, sends it to the radio straight away (as the 📻 Send to radio button). Remembered per
+   device. Needs the radio set up in Settings › My radio. ===== */
+(function(){var f=$("rnFav");if(f&&!$("rnCat")){f.parentNode.insertAdjacentHTML("afterend",'<label class="chk"><input type="checkbox" id="rnCat"> 📻 Send to radio <span class="mut small">– tap a repeater (list or map) to tune your radio to it</span></label>');
+  $("rnCat").checked=store("rn_cat")=="1";$("rnCat").onchange=function(){store("rn_cat",this.checked?"1":"0");if(this.checked&&!catRig())catToast("Set up your radio first: Settings › My radio")}}})();
+function rnCatOn(){return!!($("rnCat")&&$("rnCat").checked)}
+function rnCatSend(id,el){if(!rnCatOn())return;var r=RP.filter(function(x){return String(x.id)==String(id)})[0];if(!r)return;
+ if(!catRig()){catToast("📻 Send to radio is on, but no radio is set up – Settings › My radio");return}catSendTo(catRepeater(r),el||null)}
+$("rnList").addEventListener("click",function(e){if(!rnCatOn())return;var row=e.target.closest(".rp");if(!row||e.target.closest("button,a,input,select,.rdet"))return;
+ var d=row.querySelector(".rdet"),was=d?!d.hidden:false;setTimeout(function(){var d2=row.querySelector(".rdet");if(d2&&!d2.hidden&&!was)rnCatSend(row.dataset.id,row)},0)},true);
+$("rnMapBox").addEventListener("click",function(e){var id=e.target.dataset&&e.target.dataset.rpm;if(id&&rnCatOn())setTimeout(function(){rnCatSend(id,null)},0)});
+
+/* ===== v3.63 (Pete 30 Nov 20:55): FTX-1 - UHF repeaters always got +5 MHz. The OS command only sets the shift DIRECTION;
+   the size comes from the radio's own menu (RADIO SETTING › MODE FM › RPT SHIFT(430MHz), set to 5 MHz on Pete's radio),
+   and UK 70cm repeaters use -9, +7.6, +1.6, +5 or +9 MHz. Now the size is set too, with EX 01 03 18 (144 MHz) /
+   EX 01 03 19 (430 MHz) from the FTX-1 CAT manual (Table 3). The manual's units for these two are unclear
+   ("0 - 100MHz (P4 = 0000 - 0100, 50 kHz/step)"), so the app first READS both values from the radio and works out the
+   unit from what's there (the radio's 2m shift is normally 0.6 MHz, 70cm here 5 MHz); if it can't tell, or an offset
+   can't be expressed in that unit, it doesn't send a size and says so. NB this changes the radio's stored menu value. ===== */
+CAT.yEx={};CAT.yTry=0;CAT.yU=null;
+function catYUnit(){var a=CAT.yEx[18]||null,b=CAT.yEx[19]||null;   /* 0 = unset / can't show it in this unit */if(a==null&&b==null)return null;
+ var C=[0.05,0.01,1,0.001],common=[0.6,1.6,5,7.6,9,0.1,0.5,1,2,3,6,7,8,10],best=null,bs=-1;
+ C.forEach(function(u){var s=0,ok=true;
+  if(a!=null){var v=a*u;if(v<0.05||v>10)ok=false;else s+=common.some(function(c){return Math.abs(c-v)<1e-6})?(Math.abs(v-0.6)<1e-6?3:1):0}
+  if(b!=null){var w=b*u;if(w<0.5||w>100)ok=false;else s+=common.some(function(c){return Math.abs(c-w)<1e-6})?2:0}
+  if(ok&&s>bs){bs=s;best=u}});
+ return bs>=2?best:null}
+(function(){var pl=CATY.poll,pa=CATY.parse,se=CATY.set;
+ CATY.poll=function(){var o=pl.apply(this,arguments),r=catRig();if(r&&r.k=="ftx1"&&CAT.yU==null&&CAT.yTry<6){CAT.yTry++;o.push(catTxt("EX010318;EX010319;"))}return o};
+ CATY.parse=function(u8){var t="";for(var i=0;i<u8.length;i++)t+=String.fromCharCode(u8[i]);var all=(CAT.txt||"")+t,m,re=/EX0103(18|19)(\d{4});/g;
+  while(m=re.exec(all))CAT.yEx[+m[1]]=parseInt(m[2],10);if(CAT.yU==null)CAT.yU=catYUnit();return pa.apply(this,arguments)};
+ CATY.set=function(side,o){var out=se.apply(this,arguments),r=catRig();if(!r||r.k!="ftx1"||!o||!o.shift)return out;
+  var f=+o.f,item=f>=144&&f<148?18:f>=430&&f<440?19:0,sh=Math.abs(+o.shift);if(!item)return out;
+  if(CAT.yU==null){try{catToast("📻 Shift direction sent – the shift SIZE ("+sh+" MHz) is still the radio's own setting (couldn't read its units yet)")}catch(e){}return out}
+  var n=Math.round(sh/CAT.yU);if(Math.abs(n*CAT.yU-sh)>1e-6||n>9999){try{catToast("📻 Your FTX-1 can't be sent a "+sh+" MHz shift over CAT – set it on the radio (MODE FM › RPT SHIFT)")}catch(e){}return out}
+  var P=r.dual&&side=="B"?"1":"0",cmd=catTxt("EX0103"+item+("000"+n).slice(-4)+";"),dec=new TextDecoder(),k=-1;
+  out.forEach(function(u,i){if(k<0&&/^OS/.test(dec.decode(u)))k=i});if(k<0)out.push(cmd);else out.splice(k,0,cmd);CAT.yEx[item]=n;return out}})();
 </script>
 </body></html>
