@@ -25,6 +25,8 @@ var ALR = {
   x.onload = function () { try { var j = JSON.parse(x.responseText); if (j.idToken) return save(j.localId, j.idToken, j.refreshToken, j.expiresIn); } catch (e) {} cb(null); };
   x.send('{"returnSecureToken":true}');
  },
+ /* v3.62: guest = not an admin and not a member (as last seen by the open app: lv_adm, lv_me) */
+ isGuest: function (P) { try { if (localStorage.getItem("lv_adm") == "1") return false; var m = JSON.parse(localStorage.getItem("lv_me") || "null"); return !(m && m.l == "member" && (!P.call || !m.c || m.c == ALR.base(P.call))); } catch (e) { return true; } },
  get: function (url, cb) {
   if (String(url).indexOf(ALR.FS) === 0) return ALR.tok(function (t) { ALR.raw(url, cb, t); });
   ALR.raw(url, cb, null);
@@ -87,7 +89,7 @@ var ALR = {
   /* 0b. v3.16 messages from admins (broadcasts) - newest first; only ones sent since the last check (first run just remembers) */
   if (P.bc) ALR.get(ALR.FS + "broadcasts?orderBy=at%20desc&pageSize=5&key=" + ALR.KEY + "&t=" + now, function (t) {
    var L = []; try { L = (JSON.parse(t).documents || []).map(function (d) { var o = {}; for (var k in d.fields || {}) o[k] = ALR.dec(d.fields[k]); return o; }); } catch (e) {}
-   L = L.filter(function (b) { return b.at && b.text && now - new Date(b.at) < 48 * 3600e3; });
+   L = L.filter(function (b) { return b.at && b.text && now - new Date(b.at) < 48 * 3600e3 && (b.gu != "0" || !ALR.isGuest(P)); });   /* v3.62 members-only messages skip guests */
    if (L.length) { if (S.bcAt) L.filter(function (b) { return b.at > S.bcAt; }).reverse().forEach(function (b) { out.push(["📢 " + (b.call || "Admin"), b.text]); });
     if (!S.bcAt || L[0].at > S.bcAt) S.bcAt = L[0].at; } else if (!S.bcAt) S.bcAt = new Date(now).toISOString();
    fin();

@@ -2576,9 +2576,9 @@ $("bcBX").onclick=function(){var b=BC[0];if(b)store("bc_seen",b.at);$("bcBanner"
 function bcRender(){$("bcList").innerHTML=BC.length?'<div class="mut small">Sent recently:</div>'+BC.map(function(b){return'<div class="post"><div style="white-space:pre-wrap">'+esc(b.text)+'</div><div class="by"><b>'+esc(b.call||"")+'</b> · '+fbWhen(b.at)+' <button class="btn sm alt" data-bcdel="'+esc(b.id)+'" style="float:right;padding:2px 8px">Delete</button></div></div>'}).join(""):""}
 $("bcSend").onclick=function(){var t=$("bcText").value.trim();if(!t){$("bcText").focus();return}
  if(!QZ.call){$("bcMsg").textContent="Set your callsign first.";return}
- if(!confirm("Send this to everyone who uses the app?\n\n"+t))return;
- $("bcMsg").textContent="Sending…";fbCommit([{update:{name:fbDoc("broadcasts/"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),fields:FB.enc({text:t.slice(0,300),call:QZ.call.slice(0,12)})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){
-  $("bcMsg").textContent=ok?"✓ Sent. It shows at the top of the app now, and as a notification on Android phones within about 15 minutes.":"Couldn't send ("+(st==403?"admins only":"error "+st)+").";
+ if(!confirm(($("bcGu")&&$("bcGu").checked?"Send this to everyone who uses the app, guests included?":"Send this to members and admins (not guests)?")+"\n\n"+t))return;
+ $("bcMsg").textContent="Sending…";fbCommit([{update:{name:fbDoc("broadcasts/"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),fields:FB.enc({text:t.slice(0,300),call:QZ.call.slice(0,12),gu:$("bcGu")&&$("bcGu").checked?"1":"0"})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){
+  $("bcMsg").textContent=ok?"✓ Sent"+($("bcGu")&&$("bcGu").checked?" to everyone":" to members and admins")+". It shows at the top of the app now, and as a notification on Android phones within about 15 minutes.":"Couldn't send ("+(st==403?"admins only":"error "+st)+").";
   if(ok){$("bcText").value="";bcLoad(function(){bcRender();bcBanner()})}})};
 $("bcList").onclick=function(e){var id=e.target.dataset.bcdel;if(!id||!confirm("Delete this message? (Phones that were already notified keep the notification.)"))return;
  FB.del("broadcasts",id.split("/").pop(),function(ok){bcLoad(function(){bcRender();bcBanner()})})};
@@ -3652,10 +3652,10 @@ function xmFile(F,snd){var me0=pfS(QZ.call||"",12)||"?",P=xmPick(F,me0),best=P.b
  var CL=XM.clips||{};XM.clips=null;var lid=FB.rid(),entry={id:lid,radio:rid,F:F,d:bd<90?+bd.toFixed(2):99,at:now,by:me,mode:XM.mode,snd:snd,fw:CL.fw||"",tl:CL.tl||"",newR:newR,dm:XM.learnR?"learn":""};XM.log.unshift(entry);XM.log=XM.log.slice(0,50);
  if(XM.hist[rid]&&XM.hist[rid].rows)XM.hist[rid].rows.unshift(entry);XM.lastRes={F:F,rad:rad,newR:newR,d:bd,best:best,id:lid,sec:P.sec,sd:P.sd,unsure:newR||P.unsure,learn:!!XM.learnR};xmExAdd(entry,rad);xmRenderLast();xmRender();
  FB.token(function(t){if(!t){$("xmState").textContent="Not saved – no connection.";return}
-  var rf={label:pfS(rad.label,40),f:JSON.stringify(rad.F).slice(0,6000),n:String(rad.n),first:rad.first||now,last:now,by:me,rec:me},rw={update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc(rf)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]};
+  var rf={label:pfS(rad.label,40),f:JSON.stringify(rad.F).slice(0,6000),n:String(rad.n),first:rad.first||now,last:now,by:me,rec:me,rx:(window.xmRxName?xmRxName():"").slice(0,40)},rw={update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc(rf)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]};
   if(!newR)rw.updateMask={fieldPaths:["f","n","last","by"]};   /* keep a name another admin has given it */
   fbCommit([rw,
-   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,6000),d:XM.learnR?"learn":String(entry.d),mode:XM.mode,snd:snd,fw:entry.fw,tl:entry.tl,by:me,g:(window.XGS&&XGS.get(F))||""})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
+   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,6000),d:XM.learnR?"learn":String(entry.d),mode:XM.mode,snd:snd,fw:entry.fw,tl:entry.tl,by:me,g:(window.XGS&&XGS.get(F))||"",rx:(window.xmRxName?xmRxName():"").slice(0,40)})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
    function(ok,st){if(!ok)$("xmState").textContent="Couldn't save ("+(st==403?"admins only":"error "+st)+")."})})}
 function xmFeat(F){var a=[];a.push(F.dur+" s");if(F.ctcss)a.push("CTCSS "+F.ctcss+" Hz"+(function(){var n=CTCSS.reduce(function(p,q){return Math.abs(q-F.ctcss)<Math.abs(p-F.ctcss)?q:p});var o=F.ctcss-n;return" ("+n+(Math.abs(o)>=0.05?(o>0?" +":" ")+o.toFixed(2):"")+")"})());else a.push(F.mode=="spk"?"no CTCSS found":"no CTCSS");
  a.push("key-up "+F.rise+" ms");a.push("click "+(F.click>0?"+":"")+F.click+" dB");a.push("tail "+F.tail+" ms");a.push("level "+F.level+" dB");if(F.hum>-90)a.push("hum "+F.hum+" dB");return a.join(" · ")}
@@ -3668,7 +3668,7 @@ function xmLoad(force){if(!FB.admin||XM.busy||(!force&&Date.now()-XM.loadT<30000
  FB.token(function(t){if(!t){XM.busy=false;return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
   FB.json(FB.base+"/xmitradios?pageSize=300&key="+FB.key,H,function(ok,j){var R=ok?((j&&j.documents)||[]).map(FB.dec):null;
    FB.json(FB.base+"/xmitlog?orderBy=at%20desc&pageSize=50&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=by&mask.fieldPaths=mode&mask.fieldPaths=note&mask.fieldPaths=call&key="+FB.key,H,function(ok2,j2){XM.busy=false;
-    if(R)XM.radios=R.map(function(r){var F=null;try{F=JSON.parse(r.f)}catch(e){}return{id:r.id,label:r.label||r.id,F:F,n:+r.n||0,first:r.first,last:r.last,by:r.by,rec:r.rec||"",note:r.note||""}});
+    if(R)XM.radios=R.map(function(r){var F=null;try{F=JSON.parse(r.f)}catch(e){}return{id:r.id,label:r.label||r.id,F:F,n:+r.n||0,first:r.first,last:r.last,by:r.by,rec:r.rec||"",note:r.note||"",rx:r.rx||""}});
     if(ok2)XM.log=((j2&&j2.documents)||[]).map(FB.dec).map(function(e){var F=null;try{F=JSON.parse(e.f)}catch(x){}return{id:e.id,radio:e.radio,F:F,d:+e.d,dm:e.d,at:e.at,by:e.by,mode:e.mode,note:e.note||"",call:e.call||""}});
     if(!R&&!ok2)$("xmState").textContent=XM.on?$("xmState").textContent:"Couldn't load the saved radios (admins only).";xmRender()})})})}
 function xmAgo(t){var s=(Date.now()-new Date(t))/1000;return s<90?"just now":s<5400?Math.round(s/60)+" min ago":s<129600?Math.round(s/3600)+" h ago":Math.round(s/86400)+" days ago"}
@@ -4018,7 +4018,7 @@ var _xmAct343=xmAct;$("xmRadios").onclick=$("xmLog").onclick=function(e){_xmAct3
 /* re-learn every radio from its whole history */
 $("xmRelearn").onclick=function(){if(!FB.admin)return;var b=this,T=$("xmRelT");b.disabled=true;T.textContent="Loading all transmissions…";var all=[];
  FB.token(function(t){if(!t){b.disabled=false;T.textContent="No connection.";return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
-  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=at&mask.fieldPaths=g"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
+  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=at&mask.fieldPaths=g&mask.fieldPaths=xl&mask.fieldPaths=rx"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
    if(!ok){b.disabled=false;T.textContent="Couldn't load the history.";return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F&&e.g&&window.XGS)XGS.set(F,e.g);if(F)all.push({r:e.radio,F:F,at:e.at})});
    if(j&&j.nextPageToken&&all.length<5000)return page(j.nextPageToken);
    var by={};all.sort(function(p,q){return String(p.at).localeCompare(String(q.at))}).forEach(function(e){(by[e.r]=by[e.r]||[]).push(e.F)});var W=[];
@@ -4230,8 +4230,8 @@ function xmExAdd(e,rad){XM.ex.unshift({id:e.id,radio:rad.id,by:e.by,F:e.F,dm:e.d
 function xmExSet(id,rid,dm,F){var e=XM.ex.filter(function(x){return x.id==id})[0];if(e){e.radio=rid;e.dm=dm}else if(F)XM.ex.unshift({id:id,radio:rid,by:pfS(QZ.call||"",12),F:F,dm:dm,at:new Date().toISOString()});xmTrainSoon()}
 function xmExLoad(force){if(!FB.admin||XM.exBusy||(!force&&Date.now()-XM.exT<600000))return;XM.exBusy=true;XM.exT=Date.now();var all=[];
  FB.token(function(t){if(!t){XM.exBusy=false;return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
-  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=by&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=g"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
-   if(!ok){XM.exBusy=false;return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F&&e.g&&window.XGS)XGS.set(F,e.g);if(F)all.push({id:String(d.name).split("/").pop(),radio:e.radio,by:e.by||"",F:F,dm:/^(man|learn)$/.test(e.d)?e.d:"",at:e.at})});
+  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=by&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=g&mask.fieldPaths=xl&mask.fieldPaths=rx"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
+   if(!ok){XM.exBusy=false;return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F&&e.g&&window.XGS)XGS.set(F,e.g);if(F)all.push({id:String(d.name).split("/").pop(),radio:e.radio,by:e.by||"",F:F,dm:/^(man|learn)$/.test(e.d)?e.d:"",at:e.at,xl:e.xl||"",rx:e.rx||""})});
    if(j&&j.nextPageToken&&all.length<3000)return page(j.nextPageToken);
    XM.exBusy=false;var keep=XM.ex.filter(function(x){return!all.some(function(a){return a.id==x.id})});XM.ex=keep.concat(all).sort(function(a,b){return String(b.at).localeCompare(String(a.at))});xmTrainSoon(10)})})()})}
 /* pick the best radio for a new reception: only this recorder's radios.
@@ -4254,7 +4254,7 @@ function xmTrain(me){var L=XM.ex.filter(function(e){return e.by==me&&e.dm&&xmX(e
  var M={w:XW0.slice(),s:XS.slice(),acc:null,n:L.length,radios:Object.keys(cnt).length,at:Date.now()};
  if(good.length<2||L.length<6){M.why="Needs 2 or more radios with at least 2 labelled receptions each (🎓 Learn or the pop-up). Matching uses each radio's averaged profile until then.";XM.model[me]=M;xmModelRender();return}
  var n=L.length,C=[];for(var i=0;i<n;i++){C.push([]);for(var j=0;j<i;j++)C[i][j]=xmComps(L[i].F,L[j].F)}
- var K=9,wi=[],bt=[],nw=[],nb=[];for(var k=0;k<K;k++){wi[k]=0;bt[k]=0;nw[k]=0;nb[k]=0}
+ var K=XK.length,wi=[],bt=[],nw=[],nb=[];for(var k=0;k<K;k++){wi[k]=0;bt[k]=0;nw[k]=0;nb[k]=0}
  for(var i=0;i<n;i++)for(var j=0;j<i;j++){var c=C[i][j],same=L[i].radio==L[j].radio;for(var k=0;k<K;k++){if(c[k]==null)continue;var v=Math.min(9,c[k]);if(same){wi[k]+=v;nw[k]++}else{bt[k]+=v;nb[k]++}}}
  for(var k=0;k<K;k++){var mw=nw[k]?wi[k]/nw[k]:null,mb=nb[k]?bt[k]/nb[k]:null;M.s[k]=Math.max(0.05,mw!=null?mw:1);var r=(mw!=null&&mb!=null)?mb/Math.max(0.05,mw):null;M.w[k]=r==null?XW0[k]:Math.max(0.05,Math.min(5,r-1))}
  var ok=0,tot=0,same=[];for(var i=0;i<n;i++){if(cnt[L[i].radio]<2)continue;var bd=1e9,br=null,bs=1e9;
@@ -4936,5 +4936,116 @@ function xoBoxes(){var el=$("xoBoxes");if(!el)return;if(!FB.admin||curTab!="act"
 var _xoDeco361=xoDeco;xoDeco=function(){var r=_xoDeco361.apply(this,arguments);try{xoBoxes()}catch(e){}return r};
 var _showTab361=showTab;showTab=function(t){var r=_showTab361.apply(this,arguments);try{xoBoxes()}catch(e){}return r};
 setInterval(function(){if(curTab=="act"&&!document.hidden)try{xoBoxes()}catch(e){}},1000);
+/* ===== v3.62 (Pete 30 Nov 10:36): XMIT ID - the measurements, and which way of weighing them wins.
+   xmComps now gives 17 numbers: [0] the old combined "Key-up / CTCSS / tail numbers", [1-8] the same numbers split out
+   (CTCSS, key-up rise, tail length, key-up click, level, hum, spectrum bands, overall shape), [9-16] the 8 curves.
+   Self-learning trains BOTH ways - "combined" (0 + curves, as before) and "separate" (1-8 + curves) - tests each with
+   a true leave-one-out (weights re-learnt without the reception being tested) and uses whichever scores better for you.
+   30 Nov data: combined M0PTN 92.7% / G7SET 94.4%, separate 90.2% / 88.9% - so combined wins for now; separate takes
+   over by itself if it starts doing better as more receptions are labelled. ===== */
+XK=["Key-up / CTCSS / tail numbers (combined)","CTCSS","Key-up rise","Tail length","Key-up click","Level","Hum","Spectrum bands","Overall shape","Front loudness","Front fizz (zero crossings)","Front hiss pitch (centroid)","Front loudness rate of change","Front pitch rate of change","Tail loudness","Tail fizz","Tail hiss pitch"];
+XS=[1,1,1,1,1,1,1,1,1,0.1,0.05,0.05,0.15,0.15,0.1,0.05,0.05];
+XW0=[2,2,1.5,1,1,0.5,0.7,1,1.2,1.5,0.7,0.7,1,0.5,1,0.5,0.5];
+var XKIND={combined:[0,9,10,11,12,13,14,15,16],separate:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]};
+function xmMask(w,kind){var on=XKIND[kind]||XKIND.combined;return w.map(function(v,k){return on.indexOf(k)>=0?v:0})}
+XW0=xmMask(XW0,"combined");
+function xmNums(a,b){var o=[null,null,null,null,null,null,null,null],c=function(v){return Math.min(9,v)};
+ if(a.ctcss&&b.ctcss)o[0]=Math.min(5,Math.abs(a.ctcss-b.ctcss)/0.3);else if(!!a.ctcss!=!!b.ctcss)o[0]=3;
+ o[1]=c(Math.abs((a.rise||0)-(b.rise||0))/xmSc(b,"rise",8));o[2]=c(Math.abs((a.tail||0)-(b.tail||0))/xmSc(b,"tail",40));
+ o[3]=c(Math.abs((a.click||0)-(b.click||0))/xmSc(b,"click",4));o[4]=c(Math.abs((a.level||0)-(b.level||0))/xmSc(b,"level",4));
+ if(a.hum>-90&&b.hum>-90)o[5]=c(Math.abs(a.hum-b.hum)/xmSc(b,"hum",6));
+ if(a.bands&&b.bands){var s=0,n=Math.min(a.bands.length,b.bands.length);for(var i=0;i<n;i++)s+=Math.pow(a.bands[i]-b.bands[i],2);if(n)o[6]=c(Math.sqrt(s/a.bands.length)/3)}
+ var sd=xmShapeD(a.shape,b.shape);if(sd!=null)o[7]=c(sd/6);return o}
+xmComps=function(A,B){var K=XK.length;if(!A||!B||A.mode!=B.mode){var z=[];for(var k=0;k<K;k++)z.push(9);return z}
+ var o=[Math.min(9,xmDist(A,B))].concat(xmNums(A,B)),xa=xmX(A),xb=xmX(B);for(var k=0;k<8;k++)o.push(xa&&xb?xmCurve(xa[k],xb[k],XS[k+9]):null);
+ var ga=xgGet(A),gb=xgGet(B);if(ga&&gb){if(ga.f&&gb.f){o[9]=xgCurve(ga.f,gb.f,XS[9],12);o[12]=xgCurve(ga.fd,gb.fd,XS[12],12)}if(ga.t&&gb.t)o[14]=xgCurve(ga.t,gb.t,XS[14],24)}
+ return o};
+xmDM=function(c,M){var t=0,w=0;for(var k=0;k<c.length;k++)if(c[k]!=null&&M.w[k]>0){var v=c[k]/M.s[k];t+=M.w[k]*v*v;w+=M.w[k]}return w?Math.sqrt(t/w):99};
+(function(){var cv=$("xmModelCv");if(cv)cv.height=16*XKIND.separate.length+8})();
+/* weights from same-radio vs different-radio pairs (pairs touching reception "skip" left out) */
+function xmLearnW(n,C,same,skip){var K=XK.length,wi=[],bt=[],nw=[],nb=[],s=[],w=[];for(var k=0;k<K;k++){wi[k]=bt[k]=nw[k]=nb[k]=0}
+ for(var i=0;i<n;i++)for(var j=0;j<i;j++){if(i==skip||j==skip)continue;var c=C[i][j],sm=same(i,j);if(sm==null)continue;for(var k=0;k<K;k++){if(c[k]==null)continue;var v=Math.min(9,c[k]);if(sm){wi[k]+=v;nw[k]++}else{bt[k]+=v;nb[k]++}}}
+ for(var k=0;k<K;k++){var mw=nw[k]?wi[k]/nw[k]:null,mb=nb[k]?bt[k]/nb[k]:null;s[k]=Math.max(0.05,mw!=null?mw:1);var r=(mw!=null&&mb!=null)?mb/Math.max(0.05,mw):null;w[k]=r==null?(XW0[k]||XW0[k+0]||1):Math.max(0.05,Math.min(5,r-1))}
+ return{s:s,w:w}}
+xmTrain=function(me){var L=XM.ex.filter(function(e){return e.by==me&&e.dm&&xmX(e.F)&&XM.radios.some(function(r){return r.id==e.radio})}).slice(0,150),cnt={};
+ L.forEach(function(e){cnt[e.radio]=(cnt[e.radio]||0)+1});var good=Object.keys(cnt).filter(function(k){return cnt[k]>=2});
+ var M={w:XW0.slice(),s:XS.slice(),acc:null,n:L.length,radios:Object.keys(cnt).length,at:Date.now(),kind:"combined"};
+ if(good.length<2||L.length<6){M.why="Needs 2 or more radios with at least 2 labelled receptions each (🎓 Learn or the pop-up). Matching uses each radio's averaged profile until then.";XM.model[me]=M;xmModelRender();return M}
+ var n=L.length,C=[];for(var i=0;i<n;i++){C.push([]);for(var j=0;j<i;j++)C[i][j]=xmComps(L[i].F,L[j].F)}
+ var cc=function(i,j){return i>j?C[i][j]:C[j][i]},same=function(i,j){return L[i].radio==L[j].radio};
+ var loo=function(kind){var ok=0,tot=0;for(var i=0;i<n;i++){if(cnt[L[i].radio]<2)continue;var W=xmLearnW(n,C,same,i),Mi={s:W.s,w:xmMask(W.w,kind)},bd=1e9,br=null;
+   for(var j=0;j<n;j++){if(i==j)continue;var d=xmDM(cc(i,j),Mi);if(d<bd){bd=d;br=L[j].radio}}tot++;if(br==L[i].radio)ok++}return{acc:tot?Math.round(1000*ok/tot)/10:null,tot:tot}};
+ var A=loo("combined"),B=loo("separate"),kind=B.acc>A.acc?"separate":"combined",W=xmLearnW(n,C,same,-1);
+ M.kind=kind;M.accC=A.acc;M.accS=B.acc;M.s=W.s;M.w=xmMask(W.w,kind);
+ var sm=[];for(var i=0;i<n;i++){if(cnt[L[i].radio]<2)continue;var bs=1e9;for(var j=0;j<n;j++){if(i==j||L[j].radio!=L[i].radio)continue;var d=xmDM(cc(i,j),M);if(d<bs)bs=d}sm.push(bs)}
+ sm.sort(function(a,b){return a-b});M.Dw=Math.max(0.2,sm[Math.floor(sm.length/2)]||1);M.T=Math.max(1.5*M.Dw,(sm[Math.floor(sm.length*0.9)]||M.Dw)*1.25);
+ M.acc=kind=="separate"?B.acc:A.acc;M.tot=A.tot;XM.model[me]=M;xmModelRender();return M};
+xmModelRender=function(){var me=pfS(QZ.call||"",12)||"?",M=XM.model[me],el=$("xmModel"),cv=$("xmModelCv");if(!el)return;
+ if(!M){el.innerHTML='<span class="mut">🧠 Self-learning: loading your receptions…</span>';cv.hidden=true;return}
+ el.innerHTML='🧠 <b>Self-learning ('+esc(me)+')</b> – '+M.n+' labelled reception'+(M.n==1?'':'s')+' across '+M.radios+' radio'+(M.radios==1?'':'s')+'. '+
+  (M.acc!=null?'Accuracy <b>'+M.acc+'%</b> (each labelled reception tested against the rest with weights learnt without it, '+M.tot+' tests). Using the <b>'+(M.kind=="separate"?'separate':'combined')+'</b> key-up / CTCSS / tail numbers – combined '+M.accC+'%, separate '+M.accS+'%.':'<span class="mut">'+esc(M.why||"")+'</span>')+
+  ' <span class="mut">Bars: how much each measurement counts – it re-tunes after every label or correction.</span>';
+ var on=XKIND[M.kind||"combined"];cv.hidden=false;var g=xmCv(cv),c=g.c,W=g.W,H=g.H,ws=on.map(function(k){return M.w[k]}),mx=Math.max.apply(null,ws.concat([0.01])),bh=(H-4)/on.length;c.font="11px sans-serif";
+ on.forEach(function(k,q){var y=2+q*bh,w=(W-270)*M.w[k]/mx;c.fillStyle="#94a3b8";c.fillText(XK[k],4,y+bh-4);c.fillStyle=M.acc!=null?"#22c55e":"#475569";c.fillRect(230,y+2,Math.max(2,w),bh-4);
+  c.fillStyle="#cbd5e1";c.fillText(M.w[k].toFixed(2),234+Math.max(2,w),y+bh-4)})};
+
+/* ===== v3.62 (Pete 30 Nov 10:33): log the RECEIVING radio each reception / radio was learnt on (Settings › My radio) ===== */
+function xmRxName(){try{var k=CAT.cfg&&CAT.cfg.rig,r=CAT_RIGS.filter(function(x){return x.k==k})[0];return r?r.n:"not set"}catch(e){return"not set"}}
+function xmRx(r){if(!r)return"";if(r.rx)return r.rx;var c={},b="",bn=0,R=xmRec(r);(XM.ex||[]).forEach(function(e){if(e.radio==r.id&&e.by==R&&e.rx){c[e.rx]=(c[e.rx]||0)+1;if(c[e.rx]>bn){bn=c[e.rx];b=e.rx}}});return b}
+
+/* ===== v3.62 (Pete 30 Nov 10:30 + 10:36): cross-admin match on EVERY reception - the best match among each other
+   admin's learnt radios (their recordings), scored with THEIR self-learnt weights - or, once you've confirmed 3 or more
+   cross-admin matches, with a cross-station model learnt from your ✓ / ✗ answers. Shown in the Best match box
+   (XMIT ID tab and the On Air box). ✓ / ✗ is saved on your reception (xmitlog field xl = "CALL|radio id|1 or 0"). ===== */
+var XCM={};
+function xmRecs(me){var o={};XM.radios.forEach(function(r){var R=xmRec(r);if(R&&R!=me)o[R]=1});return Object.keys(o)}
+function xcTrain(me){var Y=(XM.ex||[]).filter(function(e){return e.by==me&&e.xl&&e.F}),P=[],yes=0;
+ Y.forEach(function(e){var p=String(e.xl).split("|");if(p.length<3)return;var R=p[0],rid=p[1],ok=p[2]=="1";if(ok)yes++;
+  (XM.ex||[]).forEach(function(x){if(x.by!=R||!x.F)return;if(x.radio==rid)P.push({c:xmComps(e.F,x.F),same:ok});else if(ok)P.push({c:xmComps(e.F,x.F),same:false})})});
+ if(yes<3||!P.some(function(q){return!q.same})){delete XCM[me];return null}
+ var n=P.length+1,C=[[]];P.forEach(function(q,i){C.push([]);C[i+1][0]=q.c});
+ var W=xmLearnW(n,C,function(i,j){return j==0?P[i-1].same:null},-1),M={s:W.s,w:xmMask(W.w,"combined"),yes:yes},sm=P.filter(function(q){return q.same}).map(function(q){return xmDM(q.c,M)}).sort(function(a,b){return a-b});
+ M.Dw=Math.max(0.2,sm[Math.floor(sm.length/2)]||1);XCM[me]=M;return M}
+function xmCross(F,me){var out=[];if(!F)return out;var XCm=XCM[me];
+ xmRecs(me).forEach(function(R){var M=XCm||XM.model[R],useM=M&&(XCm||M.acc!=null)&&xmX(F),best=null,bd=1e9;
+  XM.radios.forEach(function(r){if(xmRec(r)!=R)return;var d=null;
+   if(useM){var E=XM.ex.filter(function(e){return e.radio==r.id&&e.by==R&&xmX(e.F)}).slice(0,40);
+    if(E.length){var D=E.map(function(e){return xmDM(xmComps(F,e.F),M)}).sort(function(a,b){return a-b}),k=Math.min(3,D.length);d=0;for(var i=0;i<k;i++)d+=D[i];d=d/k/(2*M.Dw)}}
+   if(d==null){if(!r.F)return;d=xmDist(F,r.F)}if(d<bd){bd=d;best=r}});
+  if(best)out.push({R:R,rid:best.id,label:best.label,pct:xmSim(bd),rx:xmRx(best),by:XCm?"cross":"theirs"})});
+ return out.sort(function(a,b){return b.pct-a.pct})}
+function xcHtml(){var R=XM.lastRes;if(!R||!R.cross||!R.cross.length||(XM.st=="tx"&&XM.on))return"";var me=pfS(QZ.call||"",12)||"?",e=(XM.ex||[]).filter(function(x){return x.id==R.id})[0]||{},xl=String(e.xl||R.xl||"");
+ return'<div class="small mut" style="margin-top:4px;border-top:1px solid var(--line);padding-top:3px">Other admins\' radios'+(XCM[me]?' <span title="Scored with what your ✓ / ✗ answers taught it">(cross-station learning, '+XCM[me].yes+' ✓)</span>':' <span title="Scored with their own self-learnt weights">(their weighting)</span>')+'</div>'+
+  R.cross.map(function(x){var key=x.R+"|"+x.rid+"|",ans=xl.indexOf(key)==0?xl.slice(key.length):"";
+   return'<div class="small">👥 <b>'+esc(x.R)+'</b>\'s radio <b>'+esc(x.label)+'</b> <b style="color:'+(x.pct>=70?"#22c55e":x.pct>=40?"#f59e0b":"#94a3b8")+'">'+x.pct+'%</b> · '+(x.rx?'learnt on '+esc(x.rx):'<span class="mut">receiving radio not recorded</span>')+
+    (ans?' <span class="mut">'+(ans=="1"?'✓ you said same radio':'✗ you said different')+'</span>':' <button class="btn sm" data-xc="1" data-xr="'+esc(x.R)+'" data-xrid="'+esc(x.rid)+'" title="Yes – that\'s the same radio" style="padding:1px 7px">✓</button> <button class="btn sm alt" data-xc="0" data-xr="'+esc(x.R)+'" data-xrid="'+esc(x.rid)+'" title="No – a different radio" style="padding:1px 7px">✗</button>')+'</div>'}).join("")}
+var _xmBig362=xmBig;xmBig=function(){_xmBig362.apply(this,arguments);var el=$("xmBig");if(!el)return;var h=xcHtml(),box=el.querySelector(".xcBox");
+ if(h){if(!box){el.insertAdjacentHTML("beforeend",'<div class="xcBox"></div>');box=el.querySelector(".xcBox")}if(box.innerHTML!=h)box.innerHTML=h}else if(box)box.remove()};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-xc]");if(!b)return;var R=XM.lastRes;if(!R||!R.id)return;
+ var me=pfS(QZ.call||"",12)||"?",v=b.dataset.xr+"|"+b.dataset.xrid+"|"+b.dataset.xc,ent=(XM.ex||[]).filter(function(x){return x.id==R.id})[0];
+ R.xl=v;if(ent)ent.xl=v;try{xmBig();if(curTab=="act")xoBoxes()}catch(x){}
+ FB.token(function(t){if(!t)return;fbCommit([{update:{name:fbDoc("xmitlog/"+R.id),fields:FB.enc({xl:v.slice(0,80)})},updateMask:{fieldPaths:["xl"]}}],function(ok){if(!ok){R.xl="";if(ent)ent.xl="";try{xmBig()}catch(x){}}else xcTrain(me)})})});
+/* new reception: receiving radio on the entry / new radio, then the cross-admin match */
+var _xmFile362=xmFile;xmFile=function(F,snd){var r0=XM.lastRes,ret=_xmFile362.apply(this,arguments),R=XM.lastRes;
+ if(R&&R!==r0){var rx=xmRxName();(XM.log||[]).concat(XM.ex||[]).forEach(function(e){if(e.id==R.id)e.rx=rx});if(R.newR&&R.rad&&!R.rad.rx)R.rad.rx=rx;
+  if(!R.learn){try{R.cross=xmCross(F,pfS(QZ.call||"",12)||"?")}catch(e){R.cross=[]}}try{xmBig()}catch(e){}}return ret};
+/* train everyone's model (theirs are needed for the cross-admin match) */
+xmTrainSoon=function(ms){clearTimeout(_xmTrT);_xmTrT=setTimeout(function(){var me=pfS(QZ.call||"",12)||"?";try{xmTrain(me)}catch(e){}
+ xmRecs(me).forEach(function(R){try{xmTrain(R)}catch(e){}});try{xcTrain(me)}catch(e){}try{xmModelRender()}catch(e){}},ms||1500)};
+
+/* ===== v3.62 (Pete 30 Nov 14:17): Admin › Message everyone - "Include guests in announcement" tick box (unticked =
+   members and admins only). Saved on the message as gu "1" / "0"; guests don't get the banner (or, via alerts.js, the
+   Android notification) for gu "0". Messages without gu (older) still go to everyone. ===== */
+(function(){var s=$("bcSend");if(s&&!$("bcGu")){s.parentNode.insertAdjacentHTML("beforebegin",'<label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="bcGu" style="width:auto;vertical-align:middle"> Include guests in announcement</label>');
+  var d=$("bcCard")&&$("bcCard").querySelector(".mut.small");if(d)d.textContent="Goes to members and admins (tick below to include guests): a banner at the top of the app, and a phone notification (Android app, within about 15 minutes) for anyone who has Notifications on. Up to 300 characters."}})();
+function bcFor(b){return!(b&&b.gu=="0"&&lvMine()=="guest")}
+var _bcShown=null;
+bcBanner=function(){var b=BC.filter(function(x){return x.at&&Date.now()-new Date(x.at)<48*3600e3&&bcFor(x)})[0];_bcShown=b||null;
+ if(!b||store("bc_seen")==b.at){$("bcBanner").hidden=true;return}
+ $("bcBFrom").textContent=(b.call||"Admin")+" · "+fbWhen(b.at);$("bcBText").textContent=b.text;$("bcBanner").hidden=false};
+$("bcBX").onclick=function(){if(_bcShown)store("bc_seen",_bcShown.at);$("bcBanner").hidden=true};
+bcRender=function(){$("bcList").innerHTML=BC.length?'<div class="mut small">Sent recently:</div>'+BC.map(function(b){return'<div class="post"><div style="white-space:pre-wrap">'+esc(b.text)+'</div><div class="by"><b>'+esc(b.call||"")+'</b> · '+fbWhen(b.at)+' · '+(b.gu=="0"?'members + admins':b.gu=="1"?'👥 guests included':'everyone')+' <button class="btn sm alt" data-bcdel="'+esc(b.id)+'" style="float:right;padding:2px 8px">Delete</button></div></div>'}).join(""):""};
+var _lvApply362=lvApply;lvApply=function(){var r=_lvApply362.apply(this,arguments);try{store("lv_adm",FB.admin?"1":"0");bcBanner()}catch(e){}return r};
+bcLoad(bcBanner);
 </script>
 </body></html>
