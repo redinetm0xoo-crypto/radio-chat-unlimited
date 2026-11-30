@@ -4915,5 +4915,26 @@ function xgFill(){if(!FB.admin||XGQ.busy||!xmVisible()||document.hidden)return;v
    fin(got>0)})})}
 setInterval(xgFill,20000);
 var _xmExLoad359=xmExLoad;xmExLoad=function(){var r=_xmExLoad359.apply(this,arguments);setTimeout(xgFill,4000);return r};
+/* ===== v3.61 (Pete 30 Nov 10:12): admins only - the XMIT ID "Best match" box on the On Air tab, above "On air now":
+   one box per admin listening with XMIT ID. Your own box is the live copy of the one on the XMIT ID tab (📡 Receiving…,
+   waiting, best match %, station callsign); other admins' boxes show their last match (from xmon, refreshed with the tab).
+   The 👂 badge and 🎙 line inside the frequency boxes stay. Only drawn while the Activity tab is on screen. ===== */
+(function(){var a=$("acNow");if(a&&!$("xoBoxes"))a.insertAdjacentHTML("beforebegin",'<div id="xoBoxes" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px"></div>');
+ var st=document.createElement("style");st.textContent=".xoBig{flex:1 1 240px;max-width:100%;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:#0b1424}.xoBig .n{font-size:22px;font-weight:800;line-height:1.15}.xoBig .p{font-size:22px;font-weight:800;margin-left:8px}.xoBig .hd{font-size:12px;color:#93c5fd;font-weight:700;margin-bottom:2px}";document.head.appendChild(st)})();
+var _xoBoxK="";
+function xoBoxes(){var el=$("xoBoxes");if(!el)return;if(!FB.admin||curTab!="act"){if(el.innerHTML){el.innerHTML="";_xoBoxK=""}return}
+ var B=[],me=FB.auth&&FB.auth.uid;
+ if(XM.on){var own="";try{xmBig();own=$("xmBig")?$("xmBig").innerHTML:""}catch(e){}var f=xoFreq();
+  B.push('<div class="xoBig" data-xo="me"><div class="hd">👂 '+esc(pfS(QZ.call||"You",12))+' (you)'+(f?' · '+esc(f):'')+'</div>'+own+'</div>')}
+ xoLive().filter(function(x){return x.id!=me}).forEach(function(x){var h='<div class="hd">👂 '+esc(x.call)+(x.freq?' · '+esc(x.freq):'')+'</div>';
+  if(x.rad&&x.mt){var nw=/^🆕/.test(x.rad),col=nw?"#f59e0b":"#22c55e";
+   h+='<div class="mut small">'+(nw?'Not like any of their radios':'Best match')+' · '+esc(xmAgo(x.mt))+'</div><div><span class="n" style="color:'+col+'">'+esc(x.rad)+'</span>'+(x.pct?'<span class="p" style="color:'+col+'">'+esc(x.pct)+'%</span>':'')+'</div>'+
+    (x.rcall?'<div class="small">📡 station <b>'+esc(x.rcall)+'</b></div>':'')}
+  else h+='<div class="mut small">Best match</div><div class="n mut">–</div><div class="small mut">Waiting for a reception</div>';
+  B.push('<div class="xoBig" data-xo="'+esc(x.id)+'">'+h+'</div>')});
+ var k=B.join("");if(k!=_xoBoxK){_xoBoxK=k;el.innerHTML=k}}
+var _xoDeco361=xoDeco;xoDeco=function(){var r=_xoDeco361.apply(this,arguments);try{xoBoxes()}catch(e){}return r};
+var _showTab361=showTab;showTab=function(t){var r=_showTab361.apply(this,arguments);try{xoBoxes()}catch(e){}return r};
+setInterval(function(){if(curTab=="act"&&!document.hidden)try{xoBoxes()}catch(e){}},1000);
 </script>
 </body></html>
