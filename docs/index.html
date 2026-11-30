@@ -3655,7 +3655,7 @@ function xmFile(F,snd){var me0=pfS(QZ.call||"",12)||"?",P=xmPick(F,me0),best=P.b
   var rf={label:pfS(rad.label,40),f:JSON.stringify(rad.F).slice(0,6000),n:String(rad.n),first:rad.first||now,last:now,by:me,rec:me},rw={update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc(rf)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]};
   if(!newR)rw.updateMask={fieldPaths:["f","n","last","by"]};   /* keep a name another admin has given it */
   fbCommit([rw,
-   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,6000),d:XM.learnR?"learn":String(entry.d),mode:XM.mode,snd:snd,fw:entry.fw,tl:entry.tl,by:me})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
+   {update:{name:fbDoc("xmitlog/"+lid),fields:FB.enc({radio:rid,f:JSON.stringify(F).slice(0,6000),d:XM.learnR?"learn":String(entry.d),mode:XM.mode,snd:snd,fw:entry.fw,tl:entry.tl,by:me,g:(window.XGS&&XGS.get(F))||""})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],
    function(ok,st){if(!ok)$("xmState").textContent="Couldn't save ("+(st==403?"admins only":"error "+st)+")."})})}
 function xmFeat(F){var a=[];a.push(F.dur+" s");if(F.ctcss)a.push("CTCSS "+F.ctcss+" Hz"+(function(){var n=CTCSS.reduce(function(p,q){return Math.abs(q-F.ctcss)<Math.abs(p-F.ctcss)?q:p});var o=F.ctcss-n;return" ("+n+(Math.abs(o)>=0.05?(o>0?" +":" ")+o.toFixed(2):"")+")"})());else a.push(F.mode=="spk"?"no CTCSS found":"no CTCSS");
  a.push("key-up "+F.rise+" ms");a.push("click "+(F.click>0?"+":"")+F.click+" dB");a.push("tail "+F.tail+" ms");a.push("level "+F.level+" dB");if(F.hum>-90)a.push("hum "+F.hum+" dB");return a.join(" · ")}
@@ -4018,8 +4018,8 @@ var _xmAct343=xmAct;$("xmRadios").onclick=$("xmLog").onclick=function(e){_xmAct3
 /* re-learn every radio from its whole history */
 $("xmRelearn").onclick=function(){if(!FB.admin)return;var b=this,T=$("xmRelT");b.disabled=true;T.textContent="Loading all transmissions…";var all=[];
  FB.token(function(t){if(!t){b.disabled=false;T.textContent="No connection.";return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
-  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=at"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
-   if(!ok){b.disabled=false;T.textContent="Couldn't load the history.";return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F)all.push({r:e.radio,F:F,at:e.at})});
+  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=at&mask.fieldPaths=g"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
+   if(!ok){b.disabled=false;T.textContent="Couldn't load the history.";return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F&&e.g&&window.XGS)XGS.set(F,e.g);if(F)all.push({r:e.radio,F:F,at:e.at})});
    if(j&&j.nextPageToken&&all.length<5000)return page(j.nextPageToken);
    var by={};all.sort(function(p,q){return String(p.at).localeCompare(String(q.at))}).forEach(function(e){(by[e.r]=by[e.r]||[]).push(e.F)});var W=[];
    XM.radios.forEach(function(r){var L=by[r.id];if(!L||!L.length)return;var P=null;L.forEach(function(F,i){var c=JSON.parse(JSON.stringify(F));delete c.sd;delete c.sdn;P=i?xmMean(P,c,i):c});if(L.length==1)P.sdn=1;r.F=P;r.n=L.length;
@@ -4230,8 +4230,8 @@ function xmExAdd(e,rad){XM.ex.unshift({id:e.id,radio:rad.id,by:e.by,F:e.F,dm:e.d
 function xmExSet(id,rid,dm,F){var e=XM.ex.filter(function(x){return x.id==id})[0];if(e){e.radio=rid;e.dm=dm}else if(F)XM.ex.unshift({id:id,radio:rid,by:pfS(QZ.call||"",12),F:F,dm:dm,at:new Date().toISOString()});xmTrainSoon()}
 function xmExLoad(force){if(!FB.admin||XM.exBusy||(!force&&Date.now()-XM.exT<600000))return;XM.exBusy=true;XM.exT=Date.now();var all=[];
  FB.token(function(t){if(!t){XM.exBusy=false;return}var H={headers:{Authorization:"Bearer "+t},cache:"no-store"};
-  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=by&mask.fieldPaths=d&mask.fieldPaths=at"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
-   if(!ok){XM.exBusy=false;return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F)all.push({id:String(d.name).split("/").pop(),radio:e.radio,by:e.by||"",F:F,dm:/^(man|learn)$/.test(e.d)?e.d:"",at:e.at})});
+  (function page(tok){FB.json(FB.base+"/xmitlog?pageSize=300&mask.fieldPaths=radio&mask.fieldPaths=f&mask.fieldPaths=by&mask.fieldPaths=d&mask.fieldPaths=at&mask.fieldPaths=g"+(tok?"&pageToken="+encodeURIComponent(tok):"")+"&key="+FB.key,H,function(ok,j){
+   if(!ok){XM.exBusy=false;return}((j&&j.documents)||[]).forEach(function(d){var e=FB.dec(d),F=null;try{F=JSON.parse(e.f)}catch(x){}if(F&&e.g&&window.XGS)XGS.set(F,e.g);if(F)all.push({id:String(d.name).split("/").pop(),radio:e.radio,by:e.by||"",F:F,dm:/^(man|learn)$/.test(e.d)?e.d:"",at:e.at})});
    if(j&&j.nextPageToken&&all.length<3000)return page(j.nextPageToken);
    XM.exBusy=false;var keep=XM.ex.filter(function(x){return!all.some(function(a){return a.id==x.id})});XM.ex=keep.concat(all).sort(function(a,b){return String(b.at).localeCompare(String(a.at))});xmTrainSoon(10)})})()})}
 /* pick the best radio for a new reception: only this recorder's radios.
@@ -4855,5 +4855,58 @@ var _acGroupRender358=acGroupRender;acGroupRender=function(){var r=_acGroupRende
 var _acRender358=acRender;acRender=function(){var r=_acRender358.apply(this,arguments);try{xoDeco()}catch(e){}return r};
 var _acLoad358=acLoad;acLoad=function(){var r=_acLoad358.apply(this,arguments);xoLoad();return r};
 (function(){var st=document.createElement("style");st.textContent=".xob{background:#1e3a5f;color:#93c5fd;border-radius:6px;padding:0 5px;font-size:11px;font-weight:700;white-space:nowrap}.xol{color:#93c5fd;margin-top:3px}";document.head.appendChild(st)})();
+
+/* ===== v3.59 (Pete 30 Nov 08:46): Activity Quick + Recent buttons with 📻 CAT control on (and connected) send the
+   frequency to the radio - a repeater with its shift + CTCSS (Tone) - and CAT control then shows you on air there.
+   Pressing a lit one again sends it again (doesn't take you off air). GB3XO AllStar never retunes the radio.
+   With CAT control off the buttons work as before. ===== */
+document.addEventListener("click",function(e){if(!CAT.on||!CAT.t||!e.target.closest)return;var b=e.target.closest("#acRecent button");if(!b)return;var v=null,md="",lab="";
+ if(b.dataset.acq){var q=ACQ.filter(function(x){return x.k==b.dataset.acq})[0];if(!q||q.m=="ALLSTAR")return;v=acFreqOf(q.f());md=String(q.m||"FM").toUpperCase();lab=q.l||q.t}
+ else if(b.dataset.acr!=null){var r=ACR[+b.dataset.acr];if(!r)return;md=String(r.m||"").toUpperCase();if(md=="ALLSTAR")return;v=acFreqOf(r.f);lab=r.l||""}
+ else return;if(v==null)return;e.stopImmediatePropagation();e.preventDefault();
+ var rp=acRptAt(v),o;
+ if(rp)o=catRepeater(rp);else o={f:v,mode:md=="USB"||md=="LSB"||md=="AM"||md=="CW"?md:(/^(FT8|FT4|JS8|PSK|RTTY|DATA|WSPR|SSTV)/.test(md)?(v<10?"LSB":"USB"):"FM"),shift:0,tone:0,label:lab||acName(v)||""};
+ if(/^(FT8|FT4|JS8|PSK|DATA|WSPR)/.test(md))o.mode="USB";
+ catSendTo(o,b)},true);
+
+/* ===== v3.59 (Pete 30 Nov 09:11): XMIT ID - 0.25 ms loudness curves + better placement.
+   The front and tail loudness curves are now sampled every 0.25 ms (1 ms window, 0-1 of the window's peak, as before) from the
+   16 kHz clips saved with every reception: first / last 240 ms = 960 points each (was 250 points at 1 ms).
+   Placement: each pair is lined up to the nearest 0.25 ms - the front within ±3 ms, the tail within ±6 ms (the tail was only
+   placed to the nearest 5 ms, so it could be up to 5 ms out and the old ±3 ms slide couldn't always reach it).
+   Coarse-to-fine search (1 ms steps first, then 0.25 ms around the best) keeps it quick.
+   Tested on the 34 labelled G7SET receptions: front curve separates radios better (1.05 -> 1.17), tail 1.42 -> 1.53
+   (between-radio / same-radio distance). Key-up / squelch-close anchors from the level were tried and were worse.
+   Older receptions get their curves worked out from their saved clips (once, by any admin's app while XMIT ID is on
+   screen) - stored as xmitlog field g. ===== */
+var XGS=new WeakMap(),XGP=new WeakMap(),XGQ={busy:false,tried:{}};
+var XGT=(function(){var t=new Float32Array(256);for(var u0=0;u0<256;u0++){var u=~u0&0xff,sg=u&0x80,e=(u&0x7f)/127,v=(Math.pow(256,e)-1)/255;t[u0]=sg?-v:v}return t})();
+function xgDec(b64){var s=atob(b64),n=s.length,d=new Float32Array(n);for(var i=0;i<n;i++)d[i]=XGT[s.charCodeAt(i)&0xff];return d}
+/* RMS over 1 ms (16 samples at 16 kHz) every 0.25 ms (4 samples) */
+function xgEnv(d){var W=16,n=Math.floor((d.length-W)/4)+1,E=new Float32Array(Math.max(0,n));for(var k=0;k<n;k++){var s=0,a=4*k;for(var i=a;i<a+W;i++)s+=d[i]*d[i];E[k]=Math.sqrt(s/W)}return E}
+function xgQ(E,a){var b=a+960;if(a<0||b>E.length)return"";var m=1e-12,s="";for(var i=a;i<b;i++)if(E[i]>m)m=E[i];for(var i=a;i<b;i++)s+=XA[Math.max(0,Math.min(63,Math.round(E[i]/m*63)))];return s}
+function xgMake(fw,tl,mode){var f="",t="";try{if(fw)f=xgQ(xgEnv(xgDec(fw)),0)}catch(e){}try{if(tl){var E=xgEnv(xgDec(tl));t=xgQ(E,E.length-960)}}catch(e){}return(f||t)?"2|"+f+"|"+t:"-"}
+function xgGet(F){if(!F||typeof F!="object")return null;var c=XGP.get(F);if(c!==undefined)return c;var s=XGS.get(F);if(!s)return null;c=null;
+ if(s.charAt(0)=="2"){var p=s.split("|"),dc=function(x){if(!x||x.length!=960)return null;var a=new Float32Array(960);for(var i=0;i<960;i++)a[i]=Math.max(0,XA.indexOf(x.charAt(i)))/63;return a},f=dc(p[1]),t=dc(p[2]),fd=null;
+  if(f){fd=new Float32Array(960);for(var i=4;i<960;i++)fd[i]=Math.max(-1,Math.min(1,(f[i]-f[i-4])*5))}if(f||t)c={f:f,fd:fd,t:t}}
+ XGP.set(F,c);return c}
+/* best line-up within ±S steps (0.25 ms): 1 ms steps first, then ±3 fine steps around the best */
+function xgCurve(a,b,sc,S){if(!a||!b)return null;var n=a.length,lo=S,hi=n-S,ms=function(sh,st){var s=0,c=0;for(var i=lo;i<hi;i+=st){var d=a[i]-b[i+sh];s+=d*d;c++}return s/c};
+ var bs=0,bv=1e9;for(var sh=-S;sh<=S;sh+=4){var v=ms(sh,4);if(v<bv){bv=v;bs=sh}}bv=1e9;for(var sh=Math.max(-S,bs-3);sh<=Math.min(S,bs+3);sh++){var v=ms(sh,1);if(v<bv)bv=v}return Math.sqrt(bv)/sc}
+var _xmComps359=xmComps;xmComps=function(A,B){var o=_xmComps359(A,B),ga=xgGet(A),gb=xgGet(B);
+ if(ga&&gb){if(ga.f&&gb.f){o[1]=xgCurve(ga.f,gb.f,XS[1],12);o[4]=xgCurve(ga.fd,gb.fd,XS[4],12)}if(ga.t&&gb.t)o[6]=xgCurve(ga.t,gb.t,XS[6],24)}return o};
+/* a new reception: curves from its own clips (same 16 kHz u-law as the saved ones, so old and new compare like for like) */
+var _xmFile359=xmFile;xmFile=function(F,snd){try{if(F&&XM.clips&&!XGS.has(F))XGS.set(F,xgMake(XM.clips.fw,XM.clips.tl,F.mode))}catch(e){}return _xmFile359.apply(this,arguments)};
+/* older receptions: work their curves out from the saved clips once and store them (only while XMIT ID is on screen) */
+function xgFill(){if(!FB.admin||XGQ.busy||!xmVisible()||document.hidden)return;
+ var L=(XM.ex||[]).filter(function(e){return e.F&&!XGS.has(e.F)&&!XGQ.tried[e.id]}).slice(0,50);if(!L.length)return;XGQ.busy=true;L.forEach(function(e){XGQ.tried[e.id]=1});
+ FB.token(function(t){if(!t){XGQ.busy=false;return}
+  FB.json(FB.base+":batchGet?key="+FB.key,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},body:JSON.stringify({documents:L.map(function(e){return fbDoc("xmitlog/"+e.id)}),mask:{fieldPaths:["fw","tl","mode","g"]}})},function(ok,j){
+   if(!ok||!Array.isArray(j)){XGQ.busy=false;return}var W=[];
+   j.forEach(function(x){if(!x.found)return;var id=String(x.found.name).split("/").pop(),d=FB.dec(x.found),e=L.filter(function(q){return q.id==id})[0];if(!e)return;
+    var g=d.g||xgMake(d.fw,d.tl,d.mode||e.F.mode);XGS.set(e.F,g);XGP.delete(e.F);if(!d.g)W.push({update:{name:fbDoc("xmitlog/"+id),fields:FB.enc({g:g})},updateMask:{fieldPaths:["g"]}})});
+   var done=function(){XGQ.busy=false;xmTrainSoon(500);setTimeout(xgFill,1500)};if(!W.length)return done();fbCommit(W,function(){done()})})})}
+setInterval(xgFill,20000);
+var _xmExLoad359=xmExLoad;xmExLoad=function(){var r=_xmExLoad359.apply(this,arguments);setTimeout(xgFill,4000);return r};
 </script>
 </body></html>
