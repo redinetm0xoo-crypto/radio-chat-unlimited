@@ -4733,7 +4733,7 @@ function catWrite(k,x,key){if(CAT.pubBusy)return;var mine=acMineOf(AC.list||[]),
  else if(P&&mine.some(function(d){return d.id==P.id})&&P.id!=oid)id=P.id;
  else{var used=mine.map(function(d){return d.id}).concat(oid?[oid]:[]);acSlots().some(function(s){if(used.indexOf(s)<0){id=s;return true}})}
  if(!id){$("acMsg").textContent="📻 You're already showing "+AC_MAX+" frequencies – take one off (✕) so CAT control can show "+acFmt(v)+".";return}
- var mode=String(x.m||"FM").toUpperCase().slice(0,12),lab=acName(v).slice(0,40),f=acFmt(v);CAT.pubBusy=true;
+ var mode=String(x.m||"FM").toUpperCase().slice(0,12),lab=(window.catLab364?catLab364(v):acName(v)).slice(0,40),f=acFmt(v);CAT.pubBusy=true;
  FB.token(function(t){if(!t){CAT.pubBusy=false;return}
   fbCommit([{update:{name:fbDoc("activity/"+id),fields:FB.enc({call:QZ.call.slice(0,12),name:(store("my_name")||"").slice(0,60),freq:f,mode:mode,note:"CAT",label:lab})},updateMask:keep?{fieldPaths:["call","name","freq","mode","note","label"]}:undefined,updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok){
    CAT.pubBusy=false;if(!ok)return;CAT.pub[k]={id:id,key:key,t:Date.now()};if(dropOld)acOffOne(dropOld,function(){});acLoad()})})}
@@ -5111,5 +5111,45 @@ function catYUnit(){var a=CAT.yEx[18]||null,b=CAT.yEx[19]||null;   /* 0 = unset 
   var n=Math.round(sh/CAT.yU);if(Math.abs(n*CAT.yU-sh)>1e-6||n>9999){try{catToast("📻 Your FTX-1 can't be sent a "+sh+" MHz shift over CAT – set it on the radio (MODE FM › RPT SHIFT)")}catch(e){}return out}
   var P=r.dual&&side=="B"?"1":"0",cmd=catTxt("EX0103"+item+("000"+n).slice(-4)+";"),dec=new TextDecoder(),k=-1;
   out.forEach(function(u,i){if(k<0&&/^OS/.test(dec.decode(u)))k=i});if(k<0)out.push(cmd);else out.splice(k,0,cmd);CAT.yEx[item]=n;return out}})();
+/* ===== v3.64 (Pete 30 Nov 21:09): On Air shows the repeater you CHOSE, not a guess from the frequency.
+   - The repeater you pick (📻 Send to radio, the Repeaters tick button, Join them, Quick GB3XO, Repeaters "On air")
+     is remembered (ACPICK, kept 12 h) and saved as the listing's label when you show you're on its output.
+   - 📻 CAT control: while the radio is on that repeater's output, its listing is labelled with that repeater.
+   - "Join them" copies the label of the box you join; with CAT on it tunes that same repeater.
+   - Listings with no label: the repeater on that output nearest the STATION (their shared location / APRS), else
+     nearest you - and the On Air "Show map" pin uses the same repeater. ===== */
+var ACPICK=loadJSON("ac_pick",null);
+function acPickSet(call,f){if(!call||!(f>0))return;ACPICK={call:String(call).slice(0,40),f:+f,at:Date.now()};store("ac_pick",JSON.stringify(ACPICK))}
+function acPickFor(v){return ACPICK&&v!=null&&Date.now()-ACPICK.at<12*3600e3&&acSame(v,+ACPICK.f)?ACPICK.call:""}
+function acRpCall(lab){return String(lab||"").trim().split(/\s+/)[0].toUpperCase()}
+function acRpByLab(lab,v){var c=acRpCall(lab);if(!c||!window.RP)return null;return RP.filter(function(r){return r.call==c&&!r.gw&&(v==null||acSame(v,+r.tx))})[0]||null}
+function acRpNear(v,pos){if(v==null||!window.RP)return null;var p=pos||lastPos||REDDITCH,best=null,bd=1e9;RP.forEach(function(r){if(!r.gw&&r.lat&&acSame(v,+r.tx)){var d=miles(p.lat,p.lon,+r.lat,+r.lon);if(d<bd){bd=d;best=r}}});return best&&bd<120?best:null}
+function acRpOf(d){var v=acFreqOf(d&&d.freq);if(v==null)return null;var r=acRpByLab(d.label,v);if(r)return r;var w=null;try{w=lcWhere(d.call,d.id)}catch(e){}return acRpNear(v,w)}
+acLabel=function(d){if(d.label)return d.label;var r=acRpOf(d);return r?r.call+(r.town?" "+r.town:""):acName(d.freq)};
+/* any acSet without its own label: use the repeater you picked on that frequency */
+var _acSet364=acSet;acSet=function(freq,mode,note,cb,lab){var v=acFreqOf(freq);if(!lab){var pk=acPickFor(v);if(pk)lab=pk}return _acSet364.call(this,freq,mode,note,cb,lab)};
+/* sending a repeater to the radio = picking it */
+var _catSendTo364=catSendTo;catSendTo=function(o,btn){try{if(o&&o.label){var r=acRpByLab(o.label,o.f);if(r)acPickSet(r.call+(r.town?" "+r.town:""),+r.tx)}}catch(e){}return _catSendTo364.apply(this,arguments)};
+/* Repeaters "On air" button and Join them: remember the pick too */
+$("rnList").addEventListener("click",function(e){var t=e.target;if(!t.dataset||!t.dataset.rpon)return;var row=t.closest(".rp"),r=row&&RP.filter(function(x){return x.id==row.dataset.id})[0];if(r)acPickSet((r.call+" "+(r.town||"")).trim(),+r.tx)},true);
+var _acRender364=acRender;acRender=function(){var x=_acRender364.apply(this,arguments);try{Array.prototype.forEach.call(document.querySelectorAll("#acNow [data-join]"),function(b){var v=acFreqOf(b.dataset.join),d=(AC.list||[]).filter(function(q){return acSame(acFreqOf(q.freq),v)&&q.label})[0];
+  if(!d){var any=(AC.list||[]).filter(function(q){return acSame(acFreqOf(q.freq),v)})[0],r=any&&acRpOf(any);if(r)b.dataset.lab=r.call+(r.town?" "+r.town:"")}else b.dataset.lab=d.label})}catch(e){}return x};
+$("acNow").addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-join]");if(!b||!b.dataset.lab)return;var v=acFreqOf(b.dataset.join),r=acRpByLab(b.dataset.lab,v);if(r)acPickSet(b.dataset.lab,+r.tx)},true);
+/* 📻 CAT publish: label = your pick on that output, else the nearest repeater to you on it */
+function catLab364(v){var pk=acPickFor(v);if(pk)return pk;var r=acRpNear(v,lastPos);return r?r.call+(r.town?" "+r.town:""):acName(v)}
+/* CAT Join: tune the repeater the box is labelled with */
+var _acRptAt364=acRptAt;
+/* map pin on the On Air box: the box's own repeater */
+acRptAt=function(v){var g=window._acRptCtx;if(g){var r=acRpOf(g);if(r&&acSame(v,+r.tx))return r}return _acRptAt364.apply(this,arguments)};
+var _acMapFill364=acMapFill;acMapFill=function(el,k){var L=[];try{L=acBoxList(el)}catch(e){}window._acRptCtx=L.filter(function(d){return d.label})[0]||L[0]||null;try{return _acMapFill364.apply(this,arguments)}finally{window._acRptCtx=null}};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#acNow [data-join]");if(!b)return;var v=acFreqOf(b.dataset.join);window._acRptCtx=b.dataset.lab?{freq:b.dataset.join,label:b.dataset.lab}:null;setTimeout(function(){window._acRptCtx=null},0)},true);
+
+/* ===== v3.64 (Pete 30 Nov 21:12): UK Repeaters - "📻 Send to radio" is now its own toggle button (green when on, grey
+   when off, like 📻 CAT control on Activity) on its own row below the filters, instead of a tick box like them. ===== */
+(function(){var c=$("rnCat");if(!c)return;var L=c.closest("label");if(L){L.hidden=true;L.style.display="none"}
+ if(!$("rnCatBtn")){(L||c).insertAdjacentHTML("afterend",'<div id="rnCatRow" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="rnCatBtn" title="Tap a repeater (list or map) to tune your radio to it">📻 Send to radio</button><span class="mut small" id="rnCatTip"></span></div>')}
+ function draw(){var b=$("rnCatBtn"),on=c.checked;b.style.background=on?"#16a34a":"#475569";b.style.color=on?"#fff":"#e2e8f0";b.style.borderColor=on?"#16a34a":"#475569";b.textContent=on?"📻 Send to radio: ON":"📻 Send to radio: OFF";
+  $("rnCatTip").textContent=on?"Tap a repeater (list or map) to tune your radio to it":"Turn on to tune your radio when you tap a repeater"}
+ $("rnCatBtn").onclick=function(){c.checked=!c.checked;c.dispatchEvent(new Event("change"));draw()};draw()})();
 </script>
 </body></html>
