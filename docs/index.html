@@ -4897,15 +4897,22 @@ var _xmComps359=xmComps;xmComps=function(A,B){var o=_xmComps359(A,B),ga=xgGet(A)
  if(ga&&gb){if(ga.f&&gb.f){o[1]=xgCurve(ga.f,gb.f,XS[1],12);o[4]=xgCurve(ga.fd,gb.fd,XS[4],12)}if(ga.t&&gb.t)o[6]=xgCurve(ga.t,gb.t,XS[6],24)}return o};
 /* a new reception: curves from its own clips (same 16 kHz u-law as the saved ones, so old and new compare like for like) */
 var _xmFile359=xmFile;xmFile=function(F,snd){try{if(F&&XM.clips&&!XGS.has(F))XGS.set(F,xgMake(XM.clips.fw,XM.clips.tl,F.mode))}catch(e){}return _xmFile359.apply(this,arguments)};
-/* older receptions: work their curves out from the saved clips once and store them (only while XMIT ID is on screen) */
-function xgFill(){if(!FB.admin||XGQ.busy||!xmVisible()||document.hidden)return;
- var L=(XM.ex||[]).filter(function(e){return e.F&&!XGS.has(e.F)&&!XGQ.tried[e.id]}).slice(0,50);if(!L.length)return;XGQ.busy=true;L.forEach(function(e){XGQ.tried[e.id]=1});
- FB.token(function(t){if(!t){XGQ.busy=false;return}
-  FB.json(FB.base+":batchGet?key="+FB.key,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},body:JSON.stringify({documents:L.map(function(e){return fbDoc("xmitlog/"+e.id)}),mask:{fieldPaths:["fw","tl","mode","g"]}})},function(ok,j){
-   if(!ok||!Array.isArray(j)){XGQ.busy=false;return}var W=[];
-   j.forEach(function(x){if(!x.found)return;var id=String(x.found.name).split("/").pop(),d=FB.dec(x.found),e=L.filter(function(q){return q.id==id})[0];if(!e)return;
-    var g=d.g||xgMake(d.fw,d.tl,d.mode||e.F.mode);XGS.set(e.F,g);XGP.delete(e.F);if(!d.g)W.push({update:{name:fbDoc("xmitlog/"+id),fields:FB.enc({g:g})},updateMask:{fieldPaths:["g"]}})});
-   var done=function(){XGQ.busy=false;xmTrainSoon(500);setTimeout(xgFill,1500)};if(!W.length)return done();fbCommit(W,function(){done()})})})}
+/* older receptions: work their curves out from the saved clips once and store them (only while XMIT ID is on screen).
+   v3.60: remembered by reception id (the list is reloaded every 10 min with new objects), a failed save is retried a
+   minute later, and the model re-tunes once at the end instead of after every batch. */
+var XGI={};
+function xgFill(){if(!FB.admin||XGQ.busy||!xmVisible()||document.hidden)return;var ex=XM.ex||[],need=[],save=[];
+ ex.forEach(function(e){if(!e.F)return;var c=XGI[e.id];if(c){if(!XGS.has(e.F))XGS.set(e.F,c.g);if(!c.saved&&c.g!="-"&&save.length<50)save.push(e.id);return}if(!XGS.has(e.F)&&need.length<50)need.push(e)});
+ if(save.length&&Date.now()-(XGQ.failT||0)<60000)save=[];if(!need.length&&!save.length)return;XGQ.busy=true;
+ var fin=function(more){XGQ.busy=false;xmTrainSoon(4000);if(more)setTimeout(xgFill,1500)};
+ FB.token(function(t){if(!t)return fin(false);
+  if(save.length)return fbCommit(save.map(function(id){return{update:{name:fbDoc("xmitlog/"+id),fields:FB.enc({g:XGI[id].g})},updateMask:{fieldPaths:["g"]}}}),function(ok){
+   if(ok)save.forEach(function(id){XGI[id].saved=true});else XGQ.failT=Date.now();fin(ok)});
+  FB.json(FB.base+":batchGet?key="+FB.key,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},body:JSON.stringify({documents:need.map(function(e){return fbDoc("xmitlog/"+e.id)}),mask:{fieldPaths:["fw","tl","mode","g"]}})},function(ok,j){
+   if(!ok||!Array.isArray(j))return fin(false);var got=0;
+   j.forEach(function(x){if(!x.found)return;var id=String(x.found.name).split("/").pop(),d=FB.dec(x.found),e=need.filter(function(q){return q.id==id})[0];if(!e)return;
+    var g=d.g||xgMake(d.fw,d.tl,d.mode||e.F.mode);XGI[id]={g:g,saved:!!d.g||g=="-"};XGS.set(e.F,g);XGP.delete(e.F);got++});
+   fin(got>0)})})}
 setInterval(xgFill,20000);
 var _xmExLoad359=xmExLoad;xmExLoad=function(){var r=_xmExLoad359.apply(this,arguments);setTimeout(xgFill,4000);return r};
 </script>
