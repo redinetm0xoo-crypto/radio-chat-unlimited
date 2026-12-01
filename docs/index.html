@@ -478,7 +478,7 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
 <div id="xmit" data-sub="xmit" hidden>
  <div class="card">
   <h2 style="margin:0 0 4px">📻 XMIT ID <span class="mut small">(admins only – for debugging)</span></h2>
-  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail, audio shape, hum) and groups them into radios. Everything is saved for all admins. Experimental – a guide, not proof.</div>
+  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail and unkey, background noise before speech, hum – never the voice) and says which saved radio it is, or ❓ Radio not found. Listening saves nothing: only 🎓 Learn, or 💾 Save on the result / pop-up, saves a transmission (for all admins). Experimental – a guide, not proof.</div>
   <div class="xmGrid">
    <label class="small">Audio input <select id="xmDev"><option value="">Default input</option></select></label>
    <label class="small">What's connected <select id="xmMode"><option value="spk">Speaker / line out (squelched audio)</option><option value="disc">Data socket / discriminator (squelch open, raw)</option></select></label>
@@ -502,10 +502,10 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
  <div class="card"><h3 style="margin:0 0 6px">Compare radios</h3>
   <div class="xmGrid"><label class="small"><span style="color:#f59e0b">■</span> Radio A <select id="xmCmpA"></select></label><label class="small"><span style="color:#38bdf8">■</span> Radio B <select id="xmCmpB"></select></label></div>
   <div class="small mut" style="margin-top:6px">Key-up (first 200 ms, 1 point per ms, dB against the steady level)</div><canvas id="xmCmpS" width="720" height="140" class="xmCv"></canvas>
-  <div class="small mut">Front amplitude – first 250 ms (1 ms steps, 50% = steady level)</div><canvas id="xmCmpFA" width="720" height="120" class="xmCv"></canvas>
-  <div class="small mut">Tail amplitude – last 250 ms</div><canvas id="xmCmpTA" width="720" height="120" class="xmCv"></canvas>
+  <div class="small mut">Key-up amplitude – first 250 ms (1 ms steps; matching stops where speech starts)</div><canvas id="xmCmpFA" width="720" height="120" class="xmCv"></canvas>
+  <div class="small mut">Unkey amplitude – 50 ms before to 200 ms after the hiss comes back (older receptions: last 250 ms)</div><canvas id="xmCmpTA" width="720" height="120" class="xmCv"></canvas>
   <div class="small mut">Waveform (1.2 s from key-up)</div><canvas id="xmCmpW" width="720" height="100" class="xmCv"></canvas>
-  <div class="small mut">Audio spectrum (300 Hz – 6 kHz)</div><canvas id="xmCmpB2" width="720" height="110" class="xmCv"></canvas>
+  <div class="small mut">Background spectrum before speech (300 Hz – 6 kHz; older receptions: whole transmission, not used for matching)</div><canvas id="xmCmpB2" width="720" height="110" class="xmCv"></canvas>
   <div id="xmCmpT" class="small" style="margin-top:4px"></div></div>
  <div class="card"><h3 style="margin:0 0 6px">Radios <span class="mut small" id="xmRadN"></span></h3>
   <div class="btns" style="margin:0 0 6px"><button class="btn sm alt" id="xmRelearn">🧠 Re-learn from all history</button></div><div id="xmRelT" class="small mut"></div>
@@ -3574,7 +3574,7 @@ function xmFrame(fr,lv,hf){XM.lv=lv;XM.hf=hf;var spk=XM.mode=="spk",PRE=Math.rou
   if(XM.cnt>=2){XM.st="tx";XM.tx={pre:XM.pre.slice(),fr:[],lv:[],hf:[],floor:XM.floor,ref:XM.ref,t:Date.now()};XM.pre=[];XM.quiet=0;XM.cnt=0}
   return}
  var T=XM.tx;T.fr.push(fr);T.lv.push(lv);T.hf.push(hf);
- var off=spk?lv<T.floor+XM.sens-6:hf>T.ref-4,hang=spk?160:12;   /* speaker: 0.8 s of quiet ends it (gaps between words); data socket: 60 ms of noise back */
+ var off=spk?lv<T.floor+XM.sens-6:hf>T.ref-4,hang=spk?160:50;   /* speaker: 0.8 s of quiet ends it (gaps between words); data socket: 60 ms of noise back */
  XM.quiet=off?XM.quiet+1:0;
  if(XM.quiet>=hang||T.fr.length>=6000){var cut=Math.max(1,T.fr.length-(XM.quiet>=hang?XM.quiet:0));XM.st="idle";XM.tx=null;XM.quiet=0;
   if(cut*0.005>=0.15)setTimeout(function(){xmAnalyse(T,cut)},0)}}
@@ -3584,8 +3584,13 @@ function xmFFT(re,im){var n=re.length;for(var i=1,j=0;i<n;i++){var b=n>>1;for(;j
  for(var len=2;len<=n;len<<=1){var a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(var i=0;i<n;i+=len){var cr=1,ci=0;for(var j=0;j<len/2;j++){var ur=re[i+j],ui=im[i+j],vr=re[i+j+len/2]*cr-im[i+j+len/2]*ci,vi=re[i+j+len/2]*ci+im[i+j+len/2]*cr;
   re[i+j]=ur+vr;im[i+j]=ui+vi;re[i+j+len/2]=ur-vr;im[i+j+len/2]=ui-vi;var t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
 var CTCSS=[67,69.3,71.9,74.4,77,79.7,82.5,85.4,88.5,91.5,94.8,97.4,100,103.5,107.2,110.9,114.8,118.8,123,127.3,131.8,136.5,141.3,146.2,151.4,156.7,159.8,162.2,165.5,167.9,171.3,173.8,177.3,179.9,183.5,186.2,189.9,192.8,196.6,199.5,203.5,206.5,210.7,218.1,225.7,229.1,233.6,241.8,250.3,254.1];
-function xmAnalyse(T,cut){var sr=XM.sr,fl=XM.fl,spk=XM.mode=="spk",np=T.pre.length,nf=np+cut,x=new Float32Array(nf*fl);
- T.pre.concat(T.fr.slice(0,cut)).forEach(function(f,i){x.set(f,i*fl)});
+/* v3.65: where speech starts - the first point after the key-up burst where the 20 ms average rises 12 dB above the
+   quietest it has been and stays 9 dB up for 30 ms (9999 = no speech: a silent key-up). E = 1 ms envelope from the
+   key-up anchor; k0 = where to start looking (after the burst); fl = floor for the quietest level. */
+function xmSpeechAt(E,k0,fl){var n=E.length,W=20,S=new Float64Array(n),acc=0,mx=0;for(var i=0;i<n;i++){acc+=E[i];if(i>=W)acc-=E[i-W];S[i]=acc/Math.min(i+1,W);if(S[i]>mx)mx=S[i]}
+ var f=fl||mx*0.003+1e-12,mn=1e18;for(var k=Math.max(20,k0||30);k<n-30;k++){if(S[k]<mn)mn=S[k];var m=Math.max(mn,f);if(S[k]>4*m){var ok=true;for(var j=k;j<k+30;j++)if(S[j]<2.8*m){ok=false;break}if(ok)return Math.max(0,k-W)}}return 9999}
+function xmAnalyse(T,cut){var sr=XM.sr,fl=XM.fl,spk=XM.mode=="spk",np=T.pre.length,nf=np+cut,x=new Float32Array(nf*fl),nall=np+T.fr.length,xa=new Float32Array(nall*fl);
+ T.pre.concat(T.fr.slice(0,cut)).forEach(function(f,i){x.set(f,i*fl)});T.pre.concat(T.fr).forEach(function(f,i){xa.set(f,i*fl)});
  var t0=Math.max(0,(np-2)*fl),ms=Math.round(sr/1000),dur=cut*0.005,F={dur:+dur.toFixed(2),mode:XM.mode};
  /* 1 ms envelopes around key-up */
  var env=[],henv=[];for(var k=Math.max(0,t0-60*ms);k+ms<=Math.min(x.length,t0+400*ms);k+=ms){var s=0,h=0;for(var i=k;i<k+ms;i++){s+=x[i]*x[i];if(i>=2){var q=x[i]-2*x[i-1]+x[i-2];h+=q*q}}env.push(Math.sqrt(s/ms));henv.push(Math.sqrt(h/ms)/2.45)}
@@ -3614,10 +3619,28 @@ function xmAnalyse(T,cut){var sr=XM.sr,fl=XM.fl,spk=XM.mode=="spk",np=T.pre.leng
  if(spk){for(var i=cut-1;i>=0&&tail<100;i--){if(hfT[i]-lvT[i]>-3&&lvT[i]>T.floor+6)tail++;else break}F.tail=tail*5}
  else{var hA=T.hf,ql=med(hA.slice(20,cut)),drp=T.ref-ql,Lq=cut-1;while(Lq>0&&hA[Lq]>ql+0.1*drp)Lq--;var Lb=Lq;while(Lb<hA.length&&hA[Lb]<T.ref-4)Lb++;F.tail=Math.min(500,(Lb-Lq)*5)}
  /* key-up audio for playback: 1.2 s from just before key-up, 8 kHz u-law */
- var e1=function(s){var q=0,c=0;for(var i=s;i<s+ms;i++)if(i>=0&&i<x.length){q+=x[i]*x[i];c++}return c?Math.sqrt(q/c):0},bodyR=[];for(var s=t0+150*ms;s+ms<=x.length;s+=5*ms)bodyR.push(e1(s));var stR=med(bodyR)||1e-9;
- var fs=Math.max(0,t0-60*ms)+((typeof anc=="number"?anc:base)-10)*ms;F.fa=[];F.ta=[];for(var k=0;k<250;k++){F.fa.push(Math.round(Math.min(100,50*e1(fs+k*ms)/stR)));F.ta.push(Math.round(Math.min(100,50*e1(x.length-250*ms+k*ms)/stR)))}
- try{F.fx=xmFx(x,fs,Math.max(0,x.length-250*ms),ms)}catch(e){}
- var snd=xmMulaw(x,t0-50*ms,1.2);F.wv=xmWave(x,t0-50*ms,1.2,sr);XM.clips={fw:xmMulaw(x,t0-10*ms,0.25,16000),tl:xmMulaw(x,Math.max(0,x.length-250*ms),0.25,16000)};
+ /* v3.65 (Pete 1 Dec 07:46): VOICE-FREE measures. Everything the matching uses now comes from the key-up (cut off where
+    speech starts), the quiet gap before speech, the CTCSS tone and the unkey (50 ms before to 200 ms after the hiss comes
+    back) - never the voice. References are the idle hiss before key-up (data socket), not how loud the voice was. */
+ F.v=2;var e1=function(s){var q=0,c=0;for(var i=s;i<s+ms;i++)if(i>=0&&i<xa.length){q+=xa[i]*xa[i];c++}return c?Math.sqrt(q/c):0};
+ var fs=Math.max(0,t0-60*ms)+((typeof anc=="number"?anc:base)-10)*ms;
+ var uk=spk?x.length:Math.min(xa.length,(np+(typeof Lq=="number"&&Lq>0?Lq+1:cut))*fl),ts=Math.max(0,uk-50*ms);F.uk=Math.round((xa.length-uk)/ms);
+ var EN=[];for(var s=fs;s+ms<=x.length&&EN.length<15000;s+=ms)EN.push(e1(s));
+ var so=xmSpeechAt(EN,30+Math.min(200,F.rise||0),0);F.so=so;F.sog=so<9999?Math.max(0,so+Math.round((fs-(t0-10*ms))/ms)):9999;
+ var fm=1e-12,tm=1e-12,FA=[],TA=[];for(var k=0;k<250;k++){var a=e1(fs+k*ms),b=e1(ts+k*ms);FA.push(a);TA.push(b);if(a>fm)fm=a;if(b>tm)tm=b}
+ F.fa=FA.map(function(v){return Math.round(100*v/fm)});F.ta=TA.map(function(v){return Math.round(100*v/tm)});
+ var nz=0,nc=0;for(var i=Math.max(0,t0-60*ms);i<t0-5*ms;i++){nz+=x[i]*x[i];nc++}nz=nc?Math.sqrt(nz/nc):0;if(spk||!(nz>1e-7))nz=fm;
+ F.click=+(xmDb(cp)-xmDb(nz)).toFixed(1);if(F.ctcss&&C)F.ctl=+(xmDb(Math.sqrt(2*C.p))-xmDb(nz)).toFixed(1);else delete F.ctl;
+ var g0=fs+150*ms,g1=so<9999?fs+(so-20)*ms:x.length-20*ms;F.gap=Math.max(0,Math.round((g1-g0)/ms));delete F.bands;F.hum=-99;
+ if(g1-g0>=80*ms){var N=1024,win=new Float32Array(N),acc=new Float64Array(N/2),cnt=0;for(var i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/(N-1));
+  for(var s0=g0;s0+N<=g1&&cnt<120;s0+=N/2){var re=new Float64Array(N),im=new Float64Array(N);for(var i=0;i<N;i++)re[i]=x[s0+i]*win[i];xmFFT(re,im);for(var i=0;i<N/2;i++)acc[i]+=re[i]*re[i]+im[i]*im[i];cnt++}
+  if(cnt){var edges=[];for(var b=0;b<=10;b++)edges.push(300*Math.pow(3400/300,b/10));edges.push(6000);var E=[],tot=0;
+   for(var b=0;b<11;b++){var e=0;for(var i=Math.floor(edges[b]*N/sr);i<Math.min(N/2,Math.ceil(edges[b+1]*N/sr));i++)e+=acc[i];E.push(e);if(b<10)tot+=e}
+   F.bands=E.map(function(e){return+(10*Math.log((e+1e-20)/(tot+1e-20))/Math.LN10).toFixed(1)})}}
+ if(g1-g0>=250*ms){var LG=xmLow1k(x,g0,g1,sr),gr=0;for(var i=g0;i<g1;i++)gr+=x[i]*x[i];gr=Math.sqrt(gr/(g1-g0));
+  if(LG.lo.length>=200)F.hum=+(xmDb(Math.sqrt(2*Math.max(xmGoertzel(LG.lo,50,LG.dsR),xmGoertzel(LG.lo,100,LG.dsR))))-xmDb(gr)).toFixed(1)}
+ try{F.fx=xmFx(xa,fs,ts,ms)}catch(e){}
+ var snd=xmMulaw(x,t0-50*ms,1.2);F.wv=xmWave(x,t0-50*ms,1.2,sr);XM.clips={fw:xmMulaw(x,t0-10*ms,0.25,16000),tl:xmMulaw(xa,ts,0.25,16000)};
  XM.lastX=x.slice(Math.max(0,t0-50*ms),Math.max(0,t0-50*ms)+Math.round(1.2*sr));
  xmFile(F,snd)}
 function xmMulaw(x,from,secs,rate){rate=rate||8000;var sr=XM.sr,step=sr/rate,n=Math.floor(rate*secs),out=new Uint8Array(n),s="";from=Math.max(0,from);var pk=1e-9;for(var i=from;i<Math.min(x.length,from+Math.ceil(n*step));i++)pk=Math.max(pk,Math.abs(x[i]));var gn=Math.min(1000,0.9/pk);
@@ -3647,10 +3670,12 @@ function xmMean(m,F,n){var k=Math.min(n,20),o=JSON.parse(JSON.stringify(m||F));o
 /* ---- save (all admins see it) ---- */
 function xmFile(F,snd){var me0=pfS(QZ.call||"",12)||"?",P=xmPick(F,me0),best=P.best,bd=P.bd;
  var lim=XM.strict/10,me=pfS(QZ.call||"",12)||"?",now=new Date().toISOString(),rid,rad,newR=false;
- if(best&&(bd<=(P.lim!=null?P.lim:lim)||P.forced)){rad=best;rid=best.id;rad.F=xmMean(best.F,F,best.n);rad.n++;rad.last=now}
- else{newR=true;rid="r"+Date.now().toString(36);rad={id:rid,label:(XM.learnR=="__new"&&XM.learnName)||"Radio "+(XM.radios.length+1),F:F,n:1,first:now,last:now,rec:me};XM.radios.push(rad)}
- var CL=XM.clips||{};XM.clips=null;var lid=FB.rid(),entry={id:lid,radio:rid,F:F,d:bd<90?+bd.toFixed(2):99,at:now,by:me,mode:XM.mode,snd:snd,fw:CL.fw||"",tl:CL.tl||"",newR:newR,dm:XM.learnR?"learn":""};XM.log.unshift(entry);XM.log=XM.log.slice(0,50);
- if(XM.hist[rid]&&XM.hist[rid].rows)XM.hist[rid].rows.unshift(entry);XM.lastRes={F:F,rad:rad,newR:newR,d:bd,best:best,id:lid,sec:P.sec,sd:P.sd,unsure:newR||P.unsure,learn:!!XM.learnR};xmExAdd(entry,rad);xmRenderLast();xmRender();
+ var sv=!!XM.learnR;   /* v3.65 (Pete 1 Dec 07:46): only 🎓 learning (or 💾 Save on the result / pop-up) saves - listening just identifies */
+ if(best&&(bd<=(P.lim!=null?P.lim:lim)||P.forced)){rad=best;rid=best.id;if(sv){rad.F=xmMean(best.F,F,best.n);rad.n++;rad.last=now}}
+ else if(sv){newR=true;rid="r"+Date.now().toString(36);rad={id:rid,label:(XM.learnR=="__new"&&XM.learnName)||"Radio "+(XM.radios.length+1),F:F,n:1,first:now,last:now,rec:me};XM.radios.push(rad)}
+ else{newR=true;rid="";rad={id:"",label:"Radio not found",F:null,n:0,rec:me,nf:true}}
+ var CL=XM.clips||{};XM.clips=null;var lid=FB.rid(),entry={id:lid,radio:rid,F:F,d:bd<90?+bd.toFixed(2):99,at:now,by:me,mode:XM.mode,snd:snd,fw:CL.fw||"",tl:CL.tl||"",newR:newR,dm:XM.learnR?"learn":"",uns:!sv,g:(window.XGS&&XGS.get(F))||""};XM.log.unshift(entry);XM.log=XM.log.slice(0,50);if(!sv){XM.uns=[entry].concat(XM.uns||[]).slice(0,50)}
+ if(sv&&XM.hist[rid]&&XM.hist[rid].rows)XM.hist[rid].rows.unshift(entry);XM.lastRes={F:F,rad:rad,newR:newR,d:bd,best:best,id:lid,sec:P.sec,sd:P.sd,unsure:newR||P.unsure,learn:!!XM.learnR};if(sv)xmExAdd(entry,rad);xmRenderLast();xmRender();if(!sv)return;
  FB.token(function(t){if(!t){$("xmState").textContent="Not saved – no connection.";return}
   var rf={label:pfS(rad.label,40),f:JSON.stringify(rad.F).slice(0,6000),n:String(rad.n),first:rad.first||now,last:now,by:me,rec:me,rx:(window.xmRxName?xmRxName():"").slice(0,40)},rw={update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc(rf)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]};
   if(!newR)rw.updateMask={fieldPaths:["f","n","last","by"]};   /* keep a name another admin has given it */
@@ -3659,7 +3684,7 @@ function xmFile(F,snd){var me0=pfS(QZ.call||"",12)||"?",P=xmPick(F,me0),best=P.b
    function(ok,st){if(!ok)$("xmState").textContent="Couldn't save ("+(st==403?"admins only":"error "+st)+")."})})}
 function xmFeat(F){var a=[];a.push(F.dur+" s");if(F.ctcss)a.push("CTCSS "+F.ctcss+" Hz"+(function(){var n=CTCSS.reduce(function(p,q){return Math.abs(q-F.ctcss)<Math.abs(p-F.ctcss)?q:p});var o=F.ctcss-n;return" ("+n+(Math.abs(o)>=0.05?(o>0?" +":" ")+o.toFixed(2):"")+")"})());else a.push(F.mode=="spk"?"no CTCSS found":"no CTCSS");
  a.push("key-up "+F.rise+" ms");a.push("click "+(F.click>0?"+":"")+F.click+" dB");a.push("tail "+F.tail+" ms");a.push("level "+F.level+" dB");if(F.hum>-90)a.push("hum "+F.hum+" dB");return a.join(" · ")}
-function xmRenderLast(){var R=XM.lastRes;if(!R)return;var h='<div class="info"><b>'+(R.newR?"🆕 New radio – saved as "+esc(R.rad.label):"Looks like "+esc(R.rad.label)+" ("+xmSim(R.d)+"% match)")+'</b><div class="small" style="margin-top:4px">'+esc(xmFeat(R.F))+'</div>';
+function xmRenderLast(){var R=XM.lastRes;if(!R)return;var h='<div class="info"><b>'+(R.rad&&R.rad.nf?"❓ Radio not found – not saved (💾 Save it below to learn it)":R.newR?"🆕 New radio – saved as "+esc(R.rad.label):"Looks like "+esc(R.rad.label)+" ("+xmSim(R.d)+"% match)"+(R.learn?"":" – not saved"))+'</b><div class="small" style="margin-top:4px">'+esc(xmFeat(R.F))+'</div>';
  if(!R.newR&&R.best)h+='<div class="small mut">Next closest: '+XM.radios.filter(function(r){return r.id!=R.rad.id&&xmRec(r)==xmRec(R.rad)}).map(function(r){return{r:r,d:xmDist(R.F,r.F)}}).sort(function(a,b){return a.d-b.d}).slice(0,2).map(function(o){return esc(o.r.label)+" "+xmSim(o.d)+"%"}).join(", ")+'</div>';
  else if(R.best)h+='<div class="small mut">Closest was '+esc(R.best.label)+' ('+xmSim(R.d)+'%)</div>';
  $("xmLast").innerHTML=h+'</div>'}
@@ -4098,8 +4123,8 @@ function xmCallsLoad(cb){if(Date.now()-XM.callsT<300000)return cb&&cb();XM.calls
 function xmAlForm(e,where){var R=XM.radios.filter(function(r){return xmRec(r)==(e.by||"?")||r.id==e.radio}).sort(function(a,b){return String(a.label).localeCompare(String(b.label))}),cur=XM.radios.filter(function(r){return r.id==e.radio})[0];
  return'<div class="xmAl" data-al="'+esc(e.id)+'" data-where="'+where+'">'
  +'<div class="full"><div class="small mut">Front – first 250 ms from key-up <button class="btn sm alt" data-alplay="fw" style="padding:1px 8px">▶</button></div><canvas class="xmCv" width="720" height="110" data-alcv="fw"></canvas></div>'
- +'<div class="full"><div class="small mut">Tail – last 250 ms of the transmission <button class="btn sm alt" data-alplay="tl" style="padding:1px 8px">▶</button></div><canvas class="xmCv" width="720" height="110" data-alcv="tl"></canvas></div>'
- +'<label>Radio<select data-alf="radio">'+R.map(function(r){return'<option value="'+esc(r.id)+'"'+(r.id==e.radio?' selected':'')+'>'+esc(r.label)+' ('+r.n+'×)</option>'}).join("")+'<option value="__new">➕ New radio</option></select></label>'
+ +'<div class="full"><div class="small mut">'+(e.F&&e.F.v==2?'Unkey – 50 ms before to 200 ms after the hiss comes back':'Tail – last 250 ms of the transmission')+' <button class="btn sm alt" data-alplay="tl" style="padding:1px 8px">▶</button></div><canvas class="xmCv" width="720" height="110" data-alcv="tl"></canvas></div>'
+ +'<label>Radio<select data-alf="radio">'+R.map(function(r){return'<option value="'+esc(r.id)+'"'+(r.id==e.radio?' selected':'')+'>'+esc(r.label)+' ('+r.n+'×)</option>'}).join("")+'<option value="__new"'+(cur?'':' selected')+'>➕ New radio</option></select></label>'
  +'<label>Radio name (callsign or anything)<input data-alf="name" list="xmCalls" maxlength="40" value="'+esc(cur?cur.label:"")+'" placeholder="e.g. G7SET or Paul\'s handheld"></label>'
  +'<label>Station heard (callsign)<input data-alf="call" list="xmCalls" maxlength="12" value="'+esc(e.call||"")+'" placeholder="Callsign" style="text-transform:uppercase"></label>'
  +'<label>Note on this transmission<input data-alf="note" maxlength="500" value="'+esc(e.note||"")+'" placeholder="Anything useful…"></label>'
@@ -4110,18 +4135,18 @@ function xmAlMount(box,e){var A=box.querySelector(".xmAl");if(!A)return;
  if((e.fw===undefined||e.tl===undefined)&&!e._clipLoad){e._clipLoad=1;FB.token(function(t){FB.json(FB.base+"/xmitlog/"+e.id+"?mask.fieldPaths=fw&mask.fieldPaths=tl&key="+FB.key,{headers:{Authorization:"Bearer "+t}},function(ok,j){var f=ok&&j&&j.fields||{};e.fw=f.fw&&f.fw.stringValue||"";e.tl=f.tl&&f.tl.stringValue||"";if(A.isConnected)draw()})})}
  var sel=A.querySelector('[data-alf="radio"]'),nm=A.querySelector('[data-alf="name"]');sel.onchange=function(){var r=XM.radios.filter(function(x){return x.id==sel.value})[0];nm.value=r?r.label:"";if(!r)nm.focus()}}
 function xmAlSave(A,e,done){var g=function(k){return A.querySelector('[data-alf="'+k+'"]').value.trim()},rv=g("radio"),name=g("name").slice(0,40),call=g("call").toUpperCase().replace(/[^A-Z0-9\/]/g,"").slice(0,12),note=g("note").slice(0,500),msg=A.querySelector("[data-almsg]"),W=[],now=new Date().toISOString(),me=pfS(QZ.call||"",12)||"?";
- var old=e.radio,oldR=XM.radios.filter(function(r){return r.id==old})[0],rad;
+ var uns=!!e.uns,old=uns?"":e.radio,oldR=XM.radios.filter(function(r){return r.id==old})[0],rad;
  if(rv=="__new"){var rid="r"+Date.now().toString(36);rad={id:rid,label:name||"Radio "+(XM.radios.length+1),F:e.F,n:1,first:e.at||now,last:e.at||now,rec:e.by||me};XM.radios.push(rad);
   W.push({update:{name:fbDoc("xmitradios/"+rid),fields:FB.enc({label:pfS(rad.label,40),f:JSON.stringify(rad.F||{}).slice(0,6000),n:"1",first:rad.first,last:rad.last,by:me,rec:pfS(rad.rec,12)})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]})}
  else{rad=XM.radios.filter(function(r){return r.id==rv})[0];if(!rad){msg.textContent="Choose a radio.";return}
   if(name&&name!=rad.label){rad.label=name;W.push({update:{name:fbDoc("xmitradios/"+rad.id),fields:FB.enc({label:name})},updateMask:{fieldPaths:["label"]}})}
-  if(rad.id!=old&&e.F){rad.F=xmMean(rad.F,e.F,rad.n||1);rad.n=(rad.n||0)+1;W.push({update:{name:fbDoc("xmitradios/"+rad.id),fields:FB.enc({f:JSON.stringify(rad.F).slice(0,6000),n:String(rad.n)})},updateMask:{fieldPaths:["f","n"]}})}}
+  if(rad.id!=old&&e.F){rad.F=xmMean(rad.F,e.F,rad.n||1);rad.n=(rad.n||0)+1;rad.last=now;W.push({update:{name:fbDoc("xmitradios/"+rad.id),fields:FB.enc({f:JSON.stringify(rad.F).slice(0,6000),n:String(rad.n),last:now})},updateMask:{fieldPaths:["f","n","last"]}})}}
  var moved=rad.id!=old;
  /* a radio that was made just for this transmission and is now empty goes away */
  var dropOld=moved&&oldR&&e.newR&&oldR.n<=1&&!XM.log.some(function(x){return x.id!=e.id&&x.radio==old});
- W.push({update:{name:fbDoc("xmitlog/"+e.id),fields:FB.enc({radio:rad.id,call:call,note:note,d:"man"})},updateMask:{fieldPaths:["radio","call","note","d"]}});
+ if(uns)W.push(xmUnsDoc(e,{radio:rad.id,call:call,note:note,d:"man"}));else W.push({update:{name:fbDoc("xmitlog/"+e.id),fields:FB.enc({radio:rad.id,call:call,note:note,d:"man"})},updateMask:{fieldPaths:["radio","call","note","d"]}});
  msg.textContent="Saving…";FB.token(function(t){fbCommit(W,function(ok,st){if(!ok){msg.textContent="Couldn't save ("+st+") – try again in a moment.";return}
-  e.radio=rad.id;e.call=call;e.note=note;e.newR=false;e.dm="man";try{xmExSet(e.id,rad.id,"man",e.F)}catch(x){}if(dropOld){XM.radios=XM.radios.filter(function(r){return r.id!=old});FB.del("xmitradios",old,function(){})}
+  if(uns){e.uns=false;XM.uns=(XM.uns||[]).filter(function(x){return x.id!=e.id})}e.radio=rad.id;e.call=call;e.note=note;e.newR=false;e.dm="man";try{xmExSet(e.id,rad.id,"man",e.F)}catch(x){}if(dropOld){XM.radios=XM.radios.filter(function(r){return r.id!=old});FB.del("xmitradios",old,function(){})}
   else if(moved&&oldR&&oldR.n>1)oldR.n--;
   [old,rad.id].forEach(function(k){if(XM.hist[k])XM.hist[k].open=false});if(call&&XM.calls.indexOf(call)<0)XM.calls.push(call);
   if(XM.lastRes&&XM.lastRes.id==e.id){XM.lastRes.rad=rad;XM.lastRes.newR=false}
@@ -4138,7 +4163,7 @@ $("xmLast").addEventListener("change",function(ev){if(ev.target.hasAttribute("da
 /* the pop-up */
 function xmPopShow(){var id=XM.popQ[0],e=id&&xmFindTx(id);if(!e){XM.popQ.shift();if(XM.popQ.length)return xmPopShow();$("xmPop").hidden=true;return}
  var R=XM.radios.filter(function(r){return r.id==e.radio})[0];$("xmPopQ").textContent=XM.popQ.length>1?(XM.popQ.length-1)+" more waiting":"";
- $("xmPopB").innerHTML='<div class="small"><b>'+esc(xmWhen(e.at))+'</b> – '+(e.newR?'🆕 not like any saved radio':'looks like <b>'+esc(R?R.label:"?")+'</b> ('+xmSim(e.d)+'% match)')+'</div><div class="small mut">'+esc(xmFeat(e.F||{}))+'</div>'+xmAlForm(e,"pop");
+ $("xmPopB").innerHTML='<div class="small"><b>'+esc(xmWhen(e.at))+'</b> – '+(e.newR?'❓ Radio not found':'looks like <b>'+esc(R?R.label:"?")+'</b> ('+xmSim(e.d)+'% match)')+'</div><div class="small mut">'+esc(xmFeat(e.F||{}))+'</div>'+xmAlForm(e,"pop");
  xmAlMount($("xmPopB"),e);xmCallsLoad();$("xmPop").hidden=false;var c=$("xmPopB").querySelector('[data-alf="call"]');if(c&&!document.activeElement.closest("#xmPop"))try{c.focus({preventScroll:true})}catch(x){}}
 function xmPopNext(){XM.popQ.shift();if(XM.popQ.length)xmPopShow();else $("xmPop").hidden=true;try{xmRenderLast()}catch(e){}}
 $("xmPopB").addEventListener("click",function(ev){xmAlClick(ev,$("xmPopB"),function(){return xmFindTx(XM.popQ[0])},xmPopNext)});
@@ -4197,7 +4222,7 @@ function xmDrawAmp(cv,L,front){var g=xmCv(cv),c=g.c,W=g.W,H=g.H,y=function(v){re
 var _xmCmpDraw346=xmCmpDraw;xmCmpDraw=function(){_xmCmpDraw346();var g=function(id){return XM.radios.filter(function(r){return r.id==id})[0]},a=g($("xmCmpA").value),b=g($("xmCmpB").value),L=[];if(a&&a.F)L.push({F:a.F,col:"#f59e0b"});if(b&&b.F)L.push({F:b.F,col:"#38bdf8"});
  xmDrawAmp($("xmCmpFA"),L.map(function(o){return{a:o.F.fa,col:o.col}}),true);xmDrawAmp($("xmCmpTA"),L.map(function(o){return{a:o.F.ta,col:o.col}}),false)};
 var _xmRenderLast346=xmRenderLast;xmRenderLast=function(){_xmRenderLast346();var R=XM.lastRes;if(!R||!R.F.fa)return;var s=$("xmLastS");if(!s)return;
- s.insertAdjacentHTML("afterend",'<canvas width="720" height="110" class="xmCv" style="margin-top:4px" id="xmLastFA"></canvas><canvas width="720" height="110" class="xmCv" style="margin-top:4px" id="xmLastTA"></canvas><div class="small mut">Amplitude over the first and last 250 ms – <span style="color:#22c55e">this one</span>'+(R.newR?'':' against <span style="color:#f59e0b">'+esc(R.rad.label)+'</span>')+'.</div>');
+ s.insertAdjacentHTML("afterend",'<canvas width="720" height="110" class="xmCv" style="margin-top:4px" id="xmLastFA"></canvas><canvas width="720" height="110" class="xmCv" style="margin-top:4px" id="xmLastTA"></canvas><div class="small mut">Amplitude: key-up (first 250 ms) and unkey (50 ms before to 200 ms after; older receptions: last 250 ms) – <span style="color:#22c55e">this one</span>'+(R.newR?'':' against <span style="color:#f59e0b">'+esc(R.rad.label)+'</span>')+'.</div>');
  var o=R.newR?[]:[{a:R.rad.F&&R.rad.F.fa,col:"#f59e0b"}],o2=R.newR?[]:[{a:R.rad.F&&R.rad.F.ta,col:"#f59e0b"}];xmDrawAmp($("xmLastFA"),o.concat([{a:R.F.fa,col:"#22c55e"}]),true);xmDrawAmp($("xmLastTA"),o2.concat([{a:R.F.ta,col:"#22c55e"}]),false)};
 /* ===== v3.47 (Pete 18:26-18:28): XMIT ID self-learning.
    Fingerprint over the front and tail 250 ms: per 1 ms RMS (0-1 of the window peak), zero-crossing rate and spectral
@@ -4287,7 +4312,7 @@ var _xmBigK="";function xmBig(){var el=$("xmBig");if(!el)return;var R=XM.lastRes
  else{var e=xmFindTx(R.id)||{},rad=XM.radios.filter(function(r){return r.id==(e.radio||R.rad.id)})[0]||R.rad,p=R.learn?100:(R.newR?null:xmSim(R.d)),col=(R.newR||R.unsure)&&!R.learn?"#f59e0b":"#22c55e",ago=xmAgo(e.at||new Date().toISOString());
   k=R.id+"|"+(rad&&rad.label)+"|"+(e.call||"")+"|"+(e.dm||"")+"|"+ago;
   h='<div class="mut small">'+(R.learn?'🎓 Learnt as':R.newR?'Not like any of your radios':'Best match'+(R.unsure?' – <span style="color:#f59e0b">unsure</span>':''))+' · '+esc(ago)+'</div>'+
-   '<div><span class="n" style="color:'+col+'">'+(R.newR&&!R.learn?'🆕 ':'')+esc(rad?rad.label:"?")+'</span>'+(p!=null?'<span class="p" style="color:'+col+'">'+p+'%</span>':'')+'</div>'+
+   '<div><span class="n" style="color:'+col+'">'+(R.newR&&!R.learn?'❓ ':'')+esc(rad?rad.label:"?")+'</span>'+(p!=null?'<span class="p" style="color:'+col+'">'+p+'%</span>':'')+'</div>'+
    (e.call?'<div class="small">📡 station <b>'+esc(e.call)+'</b></div>':'')+(R.sec&&!R.learn?'<div class="small mut">Next: '+esc(R.sec.label)+' '+xmSim(R.sd)+'%</div>':'')}
  if(k!=_xmBigK){_xmBigK=k;el.innerHTML=h}}
 var _xmUi347=xmUi;xmUi=function(){var r=_xmUi347.apply(this,arguments);try{if(xmVisible())xmBig()}catch(e){}return r};
@@ -4834,7 +4859,7 @@ function xoWrite(force){if(!FB.admin||!QZ.call||!FB.auth||XO.busy)return;var on=
 var _xoOn=false;
 setInterval(function(){if(!FB.admin)return;if(XM.on!=_xoOn){_xoOn=XM.on;if(XM.on)XO.m={rad:"",rcall:"",pct:"",mt:""};xoWrite(true);return}if(XM.on)xoWrite(false)},15000);
 var _xmFile358=xmFile;xmFile=function(){var r0=XM.lastRes,ret=_xmFile358.apply(this,arguments),R=XM.lastRes;
- if(R&&R!==r0&&!R.learn&&R.rad){XO.m={rad:(R.newR?"🆕 ":"")+R.rad.label,rcall:xoRadCall(R.rad.id),pct:R.newR?"":String(xmSim(R.d)),mt:new Date().toISOString()};_xoOn=XM.on;xoWrite(true)}return ret};
+ if(R&&R!==r0&&!R.learn&&R.rad){XO.m={rad:(R.newR?"❓ ":"")+R.rad.label,rcall:xoRadCall(R.rad.id),pct:R.newR?"":String(xmSim(R.d)),mt:new Date().toISOString()};_xoOn=XM.on;xoWrite(true)}return ret};
 function xoLive(){return XO.list.filter(function(x){return x.on=="1"&&x.call&&x.at&&Date.now()-new Date(x.at)<12*60e3})}
 function xoLoad(){if(!FB.admin||curTab!="act"||document.hidden||Date.now()-XO.readT<20000)return;XO.readT=Date.now();
  FB.token(function(t){if(!t)return;FB.json(FB.base+"/xmon?pageSize=50&key="+FB.key,{headers:{Authorization:"Bearer "+t},cache:"no-store"},function(ok,j){
@@ -4927,7 +4952,7 @@ function xoBoxes(){var el=$("xoBoxes");if(!el)return;if(!FB.admin||curTab!="act"
  if(XM.on){var own="";try{xmBig();own=$("xmBig")?$("xmBig").innerHTML:""}catch(e){}var f=xoFreq();
   B.push('<div class="xoBig" data-xo="me"><div class="hd">👂 '+esc(pfS(QZ.call||"You",12))+' (you)'+(f?' · '+esc(f):'')+'</div>'+own+'</div>')}
  xoLive().filter(function(x){return x.id!=me}).forEach(function(x){var h='<div class="hd">👂 '+esc(x.call)+(x.freq?' · '+esc(x.freq):'')+'</div>';
-  if(x.rad&&x.mt){var nw=/^🆕/.test(x.rad),col=nw?"#f59e0b":"#22c55e";
+  if(x.rad&&x.mt){var nw=/^(🆕|❓)/.test(x.rad),col=nw?"#f59e0b":"#22c55e";
    h+='<div class="mut small">'+(nw?'Not like any of their radios':'Best match')+' · '+esc(xmAgo(x.mt))+'</div><div><span class="n" style="color:'+col+'">'+esc(x.rad)+'</span>'+(x.pct?'<span class="p" style="color:'+col+'">'+esc(x.pct)+'%</span>':'')+'</div>'+
     (x.rcall?'<div class="small">📡 station <b>'+esc(x.rcall)+'</b></div>':'')}
   else h+='<div class="mut small">Best match</div><div class="n mut">–</div><div class="small mut">Waiting for a reception</div>';
@@ -5024,7 +5049,9 @@ var _xmBig362=xmBig;xmBig=function(){_xmBig362.apply(this,arguments);var el=$("x
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-xc]");if(!b)return;var R=XM.lastRes;if(!R||!R.id)return;
  var me=pfS(QZ.call||"",12)||"?",v=b.dataset.xr+"|"+b.dataset.xrid+"|"+b.dataset.xc,ent=(XM.ex||[]).filter(function(x){return x.id==R.id})[0];
  R.xl=v;if(ent)ent.xl=v;try{xmBig();if(curTab=="act")xoBoxes()}catch(x){}
- FB.token(function(t){if(!t)return;fbCommit([{update:{name:fbDoc("xmitlog/"+R.id),fields:FB.enc({xl:v.slice(0,80)})},updateMask:{fieldPaths:["xl"]}}],function(ok){if(!ok){R.xl="";if(ent)ent.xl="";try{xmBig()}catch(x){}}else xcTrain(me)})})});
+ var ue=xmFindTx(R.id),un=!!(ue&&ue.uns&&ue.F);
+ FB.token(function(t){if(!t)return;fbCommit([un?xmUnsDoc(ue,{radio:"-",d:"x",xl:v.slice(0,80)}):{update:{name:fbDoc("xmitlog/"+R.id),fields:FB.enc({xl:v.slice(0,80)})},updateMask:{fieldPaths:["xl"]}}],function(ok){if(!ok){R.xl="";if(ent)ent.xl="";try{xmBig()}catch(x){}}
+  else{if(un){ue.uns=false;ue.radio="-";ue.dm="x";ue.xl=v;XM.uns=(XM.uns||[]).filter(function(x){return x.id!=ue.id});if(!ent)XM.ex.unshift({id:ue.id,radio:"-",by:me,F:ue.F,dm:"",at:ue.at,xl:v,rx:ue.rx||""});try{xmRender()}catch(x){}}xcTrain(me)}})})});
 /* new reception: receiving radio on the entry / new radio, then the cross-admin match */
 var _xmFile362=xmFile;xmFile=function(F,snd){var r0=XM.lastRes,ret=_xmFile362.apply(this,arguments),R=XM.lastRes;
  if(R&&R!==r0){var rx=xmRxName();(XM.log||[]).concat(XM.ex||[]).forEach(function(e){if(e.id==R.id)e.rx=rx});if(R.newR&&R.rad&&!R.rad.rx)R.rad.rx=rx;
@@ -5151,5 +5178,68 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
  function draw(){var b=$("rnCatBtn"),on=c.checked;b.style.background=on?"#16a34a":"#475569";b.style.color=on?"#fff":"#e2e8f0";b.style.borderColor=on?"#16a34a":"#475569";b.textContent=on?"📻 Send to radio: ON":"📻 Send to radio: OFF";
   $("rnCatTip").textContent=on?"Tap a repeater (list or map) to tune your radio to it":"Turn on to tune your radio when you tap a repeater"}
  $("rnCatBtn").onclick=function(){c.checked=!c.checked;c.dispatchEvent(new Event("change"));draw()};draw()})();
+/* ===== v3.65 (Pete 1 Dec 07:46 + G7SET 30 Nov 22:50): XMIT ID
+   (1) listening no longer saves every over - it only says which radio it is (or ❓ Radio not found). Only 🎓 learning,
+       💾 Save on the result / pop-up (choose the radio from the list) or a ✓ / ✗ cross-admin answer saves a reception.
+   (2) matching ignores the voice: key-up (cut off where speech starts), the quiet gap before speech (background spectrum,
+       hum), CTCSS (frequency and level against the idle hiss) and the unkey (50 ms before to 200 ms after the hiss comes
+       back). A key-up with no audio at all can be identified. Older receptions: only their parts before speech count. ===== */
+XM.uns=XM.uns||[];
+var XSO=new WeakMap();
+function xmSo(F){if(!F)return 9999;if(F.v==2&&F.so!=null)return F.so;var c=XSO.get(F);if(c!=null)return c;
+ c=F.fa&&F.fa.length>=60?xmSpeechAt(F.fa,30+Math.min(200,F.rise||0),2):9999;XSO.set(F,c);return c}
+function xmSoG(F){if(F&&F.v==2&&F.sog!=null)return F.sog;var s=xmSo(F);return s<9999?Math.max(0,s-10):9999}
+function xmV2(a,b){return!!(a&&b&&a.v==2&&b.v==2)}
+function xmNorm(a,hi){hi=Math.min(hi,a.length);var m=1e-9,o=new Float32Array(hi);for(var i=0;i<hi;i++)if(a[i]>m)m=a[i];for(var i=0;i<hi;i++)o[i]=a[i]/m;return o}
+function xmDv(a,st){st=st||1;var d=new Float32Array(a.length);for(var i=st;i<a.length;i++)d[i]=Math.max(-1,Math.min(1,(a[i]-a[i-st])*5));return d}
+function xmCurveH(a,b,sc,hi,S){S=S||3;if(!a||!b)return null;hi=Math.min(hi,a.length,b.length);if(hi<40)return null;var best=1e9;
+ for(var sh=-S;sh<=S;sh++){var s=0,c=0;for(var i=5;i<hi-S;i++){var j=i+sh;if(j<0||j>=hi)continue;var d=a[i]-b[j];s+=d*d;c++}if(c&&s/c<best)best=s/c}return best<1e9?Math.sqrt(best)/sc:null}
+function xgCurveH(a,b,sc,S,hi){if(!a||!b)return null;hi=Math.min(hi,a.length,b.length);if(hi<4*S)return null;var lo=S,top=hi-S,ms=function(sh,st){var s=0,c=0;for(var i=lo;i<top;i+=st){var d=a[i]-b[i+sh];s+=d*d;c++}return c?s/c:1e9};
+ var bs=0,bv=1e9;for(var sh=-S;sh<=S;sh+=4){var v=ms(sh,4);if(v<bv){bv=v;bs=sh}}bv=1e9;for(var sh=Math.max(-S,bs-3);sh<=Math.min(S,bs+3);sh++){var v=ms(sh,1);if(v<bv)bv=v}return Math.sqrt(bv)/sc}
+xmNums=function(a,b){var o=[null,null,null,null,null,null,null,null],c=function(v){return Math.min(9,v)},v2=xmV2(a,b),dsk=a.mode!="spk";
+ if(a.ctcss&&b.ctcss)o[0]=Math.min(5,Math.abs(a.ctcss-b.ctcss)/0.3);else if(!!a.ctcss!=!!b.ctcss)o[0]=3;
+ if(dsk)o[1]=c(Math.abs((a.rise||0)-(b.rise||0))/xmSc(b,"rise",8));
+ o[2]=c(Math.abs((a.tail||0)-(b.tail||0))/xmSc(b,"tail",40));
+ if(v2&&isFinite(a.click)&&isFinite(b.click))o[3]=c(Math.abs(a.click-b.click)/4);
+ if(v2&&a.ctl!=null&&b.ctl!=null)o[4]=c(Math.abs(a.ctl-b.ctl)/2);
+ if(v2&&a.hum>-90&&b.hum>-90)o[5]=c(Math.abs(a.hum-b.hum)/6);
+ if(v2&&a.bands&&b.bands){var s=0,n=Math.min(a.bands.length,b.bands.length);for(var i=0;i<n;i++)s+=Math.pow(a.bands[i]-b.bands[i],2);if(n)o[6]=c(Math.sqrt(s/n)/3)}
+ if(dsk){var sd=xmShapeD(a.shape,b.shape);if(sd!=null)o[7]=c(sd/6)}return o};
+xmDist=function(a,b){if(!a||!b||a.mode!=b.mode)return 99;var n=xmNums(a,b),W=[2,1.5,1,1,1,0.7,1,1.2],t=0,w=0;n.forEach(function(v,k){if(v!=null){t+=W[k]*v*v;w+=W[k]}});
+ var hi=Math.min(250,Math.min(xmSo(a),xmSo(b))-5);if(a.fa&&b.fa&&hi>=40){var d=xmCurveH(xmNorm(a.fa,hi),xmNorm(b.fa,hi),0.1,hi,3);if(d!=null){d=Math.min(9,d);t+=1.5*d*d;w+=1.5}}
+ if(xmV2(a,b)&&a.ta&&b.ta){var d=xmCurveH(xmNorm(a.ta,250),xmNorm(b.ta,250),0.1,250,3);if(d!=null){d=Math.min(9,d);t+=1.5*d*d;w+=1.5}}
+ return w?Math.sqrt(t/w):99};
+XK=["Key-up / CTCSS / unkey numbers (combined)","CTCSS tone","Key-up rise","Squelch tail length","Key-up click (vs idle hiss)","CTCSS level (vs idle hiss)","Hum (before speech)","Background spectrum (before speech)","Key-up hiss shape",
+ "Key-up loudness","Key-up fizz (zero crossings)","Key-up hiss pitch (centroid)","Key-up loudness rate of change","Key-up pitch rate of change","Unkey loudness","Unkey fizz","Unkey hiss pitch"];
+XW0=xmMask([2,2,1.5,1,1,1,0.7,1,1.2,1.5,0.7,0.7,1,0.5,1,0.5,0.5],"combined");
+xmComps=function(A,B){var K=XK.length;if(!A||!B||A.mode!=B.mode){var z=[];for(var k=0;k<K;k++)z.push(9);return z}
+ var o=[Math.min(9,xmDist(A,B))].concat(xmNums(A,B)),xa=xmX(A),xb=xmX(B),hi=Math.min(250,Math.min(xmSo(A),xmSo(B))-5),v2=xmV2(A,B);for(var k=0;k<8;k++)o.push(null);
+ if(xa&&xb){if(hi>=40){var ra=xmNorm(xa[0],hi),rb=xmNorm(xb[0],hi);o[9]=xmCurveH(ra,rb,XS[9],hi);o[10]=xmCurveH(xa[1],xb[1],XS[10],hi);o[11]=xmCurveH(xa[2],xb[2],XS[11],hi);o[12]=xmCurveH(xmDv(ra),xmDv(rb),XS[12],hi);o[13]=xmCurveH(xa[4],xb[4],XS[13],hi)}
+  if(v2){o[14]=xmCurveH(xa[5],xb[5],XS[14],250);o[15]=xmCurveH(xa[6],xb[6],XS[15],250);o[16]=xmCurveH(xa[7],xb[7],XS[16],250)}}
+ var ga=xgGet(A),gb=xgGet(B);if(ga&&gb){var hg=Math.min(960,4*Math.min(xmSoG(A),xmSoG(B))-8);
+  if(ga.f&&gb.f&&hg>=80){var fa=xmNorm(ga.f,hg),fb=xmNorm(gb.f,hg);o[9]=xgCurveH(fa,fb,XS[9],12,hg);o[12]=xgCurveH(xmDv(fa,4),xmDv(fb,4),XS[12],12,hg)}
+  if(v2&&ga.t&&gb.t)o[14]=xgCurve(ga.t,gb.t,XS[14],24)}
+ for(var k=0;k<K;k++)if(o[k]!=null)o[k]=Math.min(9,o[k]);return o};
+/* a radio's averaged profile: voice-free (v2) measures are never mixed with an older reception's voice-based ones */
+var XV2=["bands","ta","hum","click","ctl"];
+var _xmMean365=xmMean;xmMean=function(m,F,n){var keep=null;
+ if(F&&F.v==2&&m&&m.v!=2){m=JSON.parse(JSON.stringify(m));XV2.forEach(function(q){delete m[q]});m.v=2}
+ else if(m&&m.v==2&&F&&F.v!=2){keep={};XV2.forEach(function(q){if(m[q]!=null)keep[q]=m[q]})}
+ var o=_xmMean365(m,F,n);if(keep){XV2.forEach(function(q){delete o[q]});for(var q in keep)o[q]=keep[q];o.v=2}
+ if(F&&F.v==2){o.v=2;XV2.forEach(function(q){if(o[q]==null&&F[q]!=null)o[q]=Array.isArray(F[q])?F[q].slice():F[q]})}
+ delete o.so;delete o.sog;delete o.uk;delete o.gap;return o};
+var _xmFeat365=xmFeat;xmFeat=function(F){var s=_xmFeat365(F);try{if(F&&F.v==2)s+=" · "+(F.so<9999?"speech "+F.so+" ms after key-up":"no speech (silent key-up)")+(F.bands?" · background measured":"");else if(F&&F.fa)s+=" · older reception – only the key-up before speech is used"}catch(e){}return s};
+/* an unsaved reception written in full when you save it (💾 Save / pop-up) or answer ✓ / ✗ */
+function xmUnsDoc(e,extra){var F=e.F||{},o={f:JSON.stringify(F).slice(0,6000),mode:e.mode||F.mode||"disc",snd:(e.snd||"").slice(0,16000),fw:(e.fw||"").slice(0,8000),tl:(e.tl||"").slice(0,8000),by:pfS(e.by||QZ.call||"?",12),g:String(e.g||(window.XGS&&XGS.get(F))||"").slice(0,2000),rx:String(e.rx||"").slice(0,40)};
+ for(var k in extra)o[k]=extra[k];return{update:{name:fbDoc("xmitlog/"+e.id),fields:FB.enc(o)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}}
+/* unsaved receptions stay in Recent (this session) until saved, deleted or the app is closed */
+var _xmRender365=xmRender;xmRender=function(){try{var ids={};XM.log.forEach(function(e){ids[e.id]=1});var add=(XM.uns||[]).filter(function(e){return e.uns&&!ids[e.id]});
+ if(add.length)XM.log=add.concat(XM.log).sort(function(a,b){return String(b.at).localeCompare(String(a.at))}).slice(0,50)}catch(e){}return _xmRender365.apply(this,arguments)};
+var _xmTxRow365=xmTxRow;xmTxRow=function(e,inHist){var h=_xmTxRow365(e,inHist);
+ if(e.uns||e.radio=="-"){h=h.replace(/<select data-xre="[^"]*">[\s\S]*?<\/select>/,e.uns?'<div class="small" style="color:#f59e0b">Not saved – 🏷️ to save it to a radio</div>':'<div class="small mut">Only your ✓ / ✗ answer is saved – 🏷️ to save it to one of your radios</div>');
+  if(e.uns)h=h.replace(/ · (new radio|match \d+%)<\/span>/,function(m,a){return' · '+(e.newR?'❓ radio not found':a+' · '+esc((XM.radios.filter(function(r){return r.id==e.radio})[0]||{}).label||""))+'</span>'})}
+ return h};
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-xdell]");if(b&&b.textContent=="Delete?")XM.uns=(XM.uns||[]).filter(function(x){return x.id!=b.dataset.xdell})},true);
+(function(){var l=document.querySelector(".xmLearn");if(l&&!$("xmNoSave"))l.insertAdjacentHTML("afterend",'<div id="xmNoSave" class="small mut" style="margin:4px 0">👂 Listening only identifies – nothing is saved. To save: 🎓 Learn, or 💾 Save on the result / pop-up (pick the radio from the list). Matching ignores the voice – a key-up with no audio is enough.</div>')})();
 </script>
 </body></html>
