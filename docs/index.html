@@ -5768,5 +5768,26 @@ function upPoll(){var p=upNat("st").split("|"),st=+p[0],dn=+p[1]||0,tot=+p[2]>0?
  upMsg("The download failed – check your internet connection and tap Update to try again, or use the "+upPage()+".")}
 $("updGo").addEventListener("click",function(e){if(!upOk())return;e.preventDefault();if(UPN.t)return;upStart()});
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&UPN.wait&&upNat("perm")=="1")upStart()});
+/* v3.72: CAT - show and put on air only what the radio is really receiving.
+   FTX-1: ask single/dual receive (FR; answer FR00 = dual, FR01 = single). In single receive only the selected side
+   (VS; 0 = MAIN, 1 = SUB) is shown and put on air; any listing for the other side is taken off air.
+   Radios with one receiver (FTDX10, FT-710, FT-991A, FT-891, Icoms, Kenwoods): only the VFO in use is put on air
+   (VFO B is a standby VFO there, not something being listened to). FTDX101 dual receive: unchanged (both). */
+function catOne(){var r=catRig(),s=CAT.st;if(!r)return false;if(r.dual)return r.k=="ftx1"&&s.single===true;return true}
+(function(){var pl=CATY.poll,pa=CATY.parse;
+ CATY.poll=function(){var o=pl.apply(this,arguments),r=catRig();if(r&&r.k=="ftx1")o.push(catTxt("FR;"));return o};
+ CATY.parse=function(u8){var t="";for(var i=0;i<u8.length;i++)t+=String.fromCharCode(u8[i]);var all=(CAT.txt||"")+t,m,re=/FR(0[01]);/g,v=null;
+  while(m=re.exec(all))v=m[1]=="01";var was=CAT.st.single;if(v!=null)CAT.st.single=v;var out=pa.apply(this,arguments);
+  if(v!=null&&v!==was){try{catGot()}catch(e){}}return out}})();
+var _catSides372=catSides;
+catSides=function(){var o=_catSides372(),s=CAT.st;if(!catOne())return o;var r={};
+ if(s.sel=="B"){if(s.B&&s.B.f>0)r.B={f:s.B.f,m:s.B.m||s.B.m0||acAutoMode(s.B.f)}}else if(o.A)r.A=o.A;return r};
+var _catStatus372=catStatus;
+catStatus=function(){_catStatus372();var el=$("catSt"),r=catRig(),s=CAT.st;if(!el||!r||!CAT.t||!s.A||!catOne())return;var d=el.querySelector("div");if(!d)return;
+ var k=s.sel=="B"?"B":"A",x=s[k],lab=r.dual?(k=="B"?"Sub":"Main"):(k=="B"?"VFO B":"VFO A");
+ d.innerHTML=lab+': <b>'+(x&&x.f?acFmt(x.f)+" "+(x.m||x.m0||""):"–")+'</b> <span class="mut">'+(r.dual?"(single receive)":"(in use)")+'</span>'};
+/* XMIT ID known transmitter: the side you transmit on (the selected one) */
+xoFreq=function(){try{if(CAT.t&&Date.now()-CAT.last<5000){var S=catSides(),x=S[CAT.st.sel=="B"?"B":"A"]||S.A||S.B;if(x)return acFmt(x.f)}}catch(e){}
+ var M=acMineOf(AC.list||[]);if(M.length==1){var v=acFreqOf(M[0].freq);if(v!=null)return acFmt(v)}return""};
 </script>
 </body></html>
