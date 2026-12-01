@@ -5820,5 +5820,32 @@ var _xmNums373=xmNums;xmNums=function(a,b){var o=_xmNums373.apply(this,arguments
 var _xmDist373=xmDist;xmDist=function(a,b){if(!XM._wk)return _xmDist373.apply(this,arguments);if(!a||!b||a.mode!=b.mode)return 99;
  var n=xmNums(a,b),W=[2,1.5,1,1,1,0.7,1,1.2],t=0,w=0;n.forEach(function(v,k){if(v!=null){t+=W[k]*v*v;w+=W[k]}});return w?Math.sqrt(t/w):99};
 var _xmComps373=xmComps;xmComps=function(A,B,tol){var o=_xmComps373.apply(this,arguments);if(XM._wk){for(var k=9;k<=16;k++)o[k]=null}return o};
+/* v3.74 (Pete 1 Dec 20:07-20:12, 520K reads overnight from an XMIT ID screen left open): fewer database reads.
+   (1) No tap/key on this device for 60 minutes -> XMIT ID stops re-loading its lists ("⏸ List updates paused") until
+       "Carry on" is pressed (or the XMIT ID tab is opened again). Listening carries on with what's loaded.
+   (2) Every 30 s only a tiny check (newest reception + newest radio change, 1 read each); the full lists are re-loaded
+       only when something changed, or every 10 minutes (to catch renames / deletes). All receptions (for learning):
+       only when something changed, or every hour. */
+XM.idle={act:Date.now(),paused:false,sig:"",full:0,exSig:null,probing:false};
+(function(){var a=function(){if(!XM.idle.paused)XM.idle.act=Date.now()};["pointerdown","keydown","touchstart","wheel"].forEach(function(t){document.addEventListener(t,a,true)});
+ var box=$("xmit");if(box&&!$("xmPause"))box.insertAdjacentHTML("afterbegin",'<div id="xmPause" class="card" hidden style="border-color:#f59e0b"><b>⏸ List updates paused</b><div class="small mut" style="margin:4px 0 8px">Nobody has touched this device for 60 minutes, so XMIT ID stopped re-loading the saved radios and receptions (it saves database reads). Listening carries on.</div><button class="btn sm" id="xmPauseGo">▶ Carry on</button></div>');
+ var b=$("xmPauseGo");if(b)b.onclick=function(){xmUnpause();xmLoad(true)}})();
+function xmUnpause(){XM.idle.paused=false;XM.idle.act=Date.now();var p=$("xmPause");if(p)p.hidden=true}
+function xmPauseCheck(){var I=XM.idle;if(!I.paused&&Date.now()-I.act>60*60e3){I.paused=true;var p=$("xmPause");if(p)p.hidden=false}return I.paused}
+/* newest reception + newest radio change: 1 read each (a query with no results still counts 1) */
+function xmProbe(cb){FB.token(function(t){if(!t)return cb(null);var out=[],n=0,q=function(col,fld){
+  FB.json(FB.base+":runQuery?key="+FB.key,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},cache:"no-store",
+   body:JSON.stringify({structuredQuery:{from:[{collectionId:col}],select:{fields:[{fieldPath:fld}]},orderBy:[{field:{fieldPath:fld},direction:"DESCENDING"}],limit:1}})},
+   function(ok,j){var d=ok&&Array.isArray(j)&&j[0]&&j[0].document;out[col=="xmitlog"?0:1]=ok?(d?d.name.split("/").pop()+"@"+(d.updateTime||""):"-"):null;if(++n==2)cb(out[0]==null||out[1]==null?null:out.join("|"))})};
+ q("xmitlog","at");q("xmitradios","last")})}
+var _xmLoad374=xmLoad;
+xmLoad=function(force){if(force){xmUnpause();XM.idle.full=Date.now();return _xmLoad374.apply(this,arguments)}
+ if(!FB.admin||XM.busy||XM.idle.probing||Date.now()-XM.loadT<30000)return;if(xmPauseCheck())return;XM.idle.probing=true;
+ xmProbe(function(sig){XM.idle.probing=false;var due=Date.now()-XM.idle.full>10*60e3;if(sig!=null&&sig!==XM.idle.sig){if(XM.idle.sig)due=true;XM.idle.sig=sig}
+  if(due){XM.idle.full=Date.now();XM.loadT=0;_xmLoad374.call(window,false)}else XM.loadT=Date.now()})};
+var _xmExLoad374=xmExLoad;
+xmExLoad=function(force){if(!force&&XM.ex&&XM.ex.length&&XM.idle.exSig===XM.idle.sig&&Date.now()-XM.exT<60*60e3)return;if(!force&&XM.idle.paused)return;
+ var t0=XM.exT,r=_xmExLoad374.apply(this,arguments);if(XM.exT!==t0)XM.idle.exSig=XM.idle.sig;return r};
+var _admSub374=admSub;admSub=function(s){if(s=="xmit")xmUnpause();return _admSub374.apply(this,arguments)};
 </script>
 </body></html>
