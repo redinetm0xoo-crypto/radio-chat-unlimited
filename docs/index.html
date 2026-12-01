@@ -1284,7 +1284,7 @@ function updShow(manual){if(WEB){$("updBanner").hidden=true;return}var u=UPD;if(
 function updCheck(manual){if(WEB)return;if(!manual&&Date.now()-(+store("upd_t")||0)<6*3600000){updShow(false);return}
  if(manual)$("updMsg").textContent="Checking…";var x=new XMLHttpRequest();x.open("GET","https://api.github.com/repos/"+REPO+"/releases/latest");x.timeout=15000;
  x.onload=function(){try{var d=JSON.parse(x.responseText);if(!d.tag_name)throw 1;var apk=(d.assets||[]).filter(function(a){return/\.apk$/i.test(a.name)})[0];
-   UPD={tag:d.tag_name,body:d.body||"",page:d.html_url,apk:apk?apk.browser_download_url:null};store("upd_info",JSON.stringify(UPD));store("upd_t",String(Date.now()));updShow(manual)}catch(e){if(manual)$("updMsg").textContent="Couldn't check for updates right now."}};
+   UPD={tag:d.tag_name,body:d.body||"",page:d.html_url,apk:apk?apk.browser_download_url:null,size:apk?apk.size:0};store("upd_info",JSON.stringify(UPD));store("upd_t",String(Date.now()));updShow(manual)}catch(e){if(manual)$("updMsg").textContent="Couldn't check for updates right now."}};
  x.onerror=x.ontimeout=function(){if(manual)$("updMsg").textContent="Couldn't check – no internet connection?";else updShow(false)};x.send()}
 $("updNotes").onclick=function(){$("updBody").hidden=!$("updBody").hidden};
 $("updLater").onclick=function(){if(UPD)store("upd_later",UPD.tag);$("updBanner").hidden=true};
@@ -5748,5 +5748,25 @@ $("losOut").addEventListener("click",function(ev){if(ev.target.closest("#losAllX
  var r=ev.target.closest("[data-losu]"),A=LM.all;if(!r||!A)return;var u=A.list.filter(function(x){return x.call==r.dataset.losu})[0];if(!u)return;
  LOS.A={lat:+A.me.lat.toFixed(5),lon:+A.me.lon.toFixed(5),label:"Me",q:"",src:"my location"};LOS.B={lat:+u.lat.toFixed(5),lon:+u.lon.toFixed(5),label:u.call,q:"",src:u.src};LM.all=null;losShowInputs();LM.c=null;losMap();losRun()});
 var _losRun369=losRun;losRun=function(){LM.all=null;return _losRun369.apply(this,arguments)};
+/* v3.70: in-app update for the Android app - the Update button downloads the new APK inside the app and hands it to
+   Android's own "Update this app?" screen (Android checks it is signed with the same key). First time only, Android asks
+   the user to allow installs from this app. The web version and older apps are unchanged (download page). */
+var UPN={t:null,wait:false};
+function upNat(c){try{return String(prompt("rcu:xupd:"+c)||"")}catch(e){return""}}
+function upOk(){return IS_APP&&!WEB&&/^\d\|/.test(upNat("st"))}
+function upMsg(h){var m=$("updProg");if(!m){$("updBanner").insertAdjacentHTML("beforeend",'<div id="updProg" class="small" style="margin-top:8px"></div>');m=$("updProg")}m.innerHTML=h}
+function upPage(){return'<a href="'+esc((UPD&&UPD.page)||"https://github.com/redinetm0xoo-crypto/radio-chat-unlimited/releases/latest")+'">download page</a>'}
+function upStart(){var u=UPD;if(!u||!u.apk)return false;UPN.wait=false;
+ if(upNat("perm")!="1"){UPN.wait=true;upMsg('Android needs your OK once to let this app install its own updates. Tap <b>Allow</b>, switch on <b>Allow from this source</b>, then come back here – the update starts by itself. <button class="btn sm" id="updPerm">Allow</button>');$("updPerm").onclick=function(){upNat("set")};return true}
+ var r=upNat("get:"+u.apk);if(r!="ok"&&r!="busy"){upMsg("Couldn't start the download – use the "+upPage()+" instead.");return true}
+ upMsg("Downloading… 0%");clearInterval(UPN.t);UPN.t=setInterval(upPoll,500);return true}
+function upPoll(){var p=upNat("st").split("|"),st=+p[0],dn=+p[1]||0,tot=+p[2]>0?+p[2]:((UPD&&UPD.size)||0);
+ if(st==1){upMsg("Downloading… "+(tot?Math.min(99,Math.floor(dn/tot*100))+"%":Math.round(dn/1024)+" kB"));return}
+ clearInterval(UPN.t);UPN.t=null;
+ if(st==2){var want=(UPD&&UPD.size)||tot;if(want&&dn!=want){upMsg("The download was incomplete – tap Update to try again, or use the "+upPage()+".");return}
+  upMsg("Downloaded. Android will now ask <b>Update this app?</b> – tap <b>Update</b>. Your settings and logs are kept.");upNat("inst");return}
+ upMsg("The download failed – check your internet connection and tap Update to try again, or use the "+upPage()+".")}
+$("updGo").addEventListener("click",function(e){if(!upOk())return;e.preventDefault();if(UPN.t)return;upStart()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&UPN.wait&&upNat("perm")=="1")upStart()});
 </script>
 </body></html>
