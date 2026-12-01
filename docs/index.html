@@ -5705,5 +5705,48 @@ var _xmBig368c=xmBig;xmBig=function(){var R=XM.lastRes,el=$("xmBig");if(R&&R.via
   if(!R.learn&&R.rad&&R.rad.id&&!R.rad.nf){var cb=xmCalFor(xmSim(R.d),me);if(cb)h+='<div class="small mut">At '+cb.lo+'–'+Math.min(100,cb.hi)+'% it has been right '+cb.r+' of '+cb.n+' times ('+Math.round(100*cb.r/cb.n)+'%)</div>'}}}catch(e){}
  var box=el.querySelector(".xeBox");if(h){if(!box){var ref=el.querySelector(".xclBox")||el.querySelector(".xwBox")||el.querySelector(".xcBox");if(ref)ref.insertAdjacentHTML("beforebegin",'<div class="xeBox"></div>');else el.insertAdjacentHTML("beforeend",'<div class="xeBox"></div>');box=el.querySelector(".xeBox")}if(box.innerHTML!=h)box.innerHTML=h}else if(box)box.remove()};
 var _xmModelRender368c=xmModelRender;xmModelRender=function(){_xmModelRender368c.apply(this,arguments);try{var el=$("xmModel"),B=xmCalBins(xmMe()).filter(function(b){return b.n>0});if(el&&B.length)el.insertAdjacentHTML("beforeend",'<div class="small" style="margin-top:4px">🎯 <b>How honest the % is</b> (from your ✓ / ✗ / 💾 Save): '+B.map(function(b){return b.lo+'–'+Math.min(100,b.hi)+'%: right '+b.r+'/'+b.n}).join(" · ")+'</div>');xmDupScan()}catch(e){}};
+/* ===== v3.69 (Ken 2E0UMK 12:01 / Pete 1 Dec 12:17): Line of sight - "👥 All users": a map of every app user with a known
+   location (shared in the app, or showing on APRS), with a line from YOU to each one - green if the terrain is clear,
+   red if it is blocked (same sums as the A-B check: terrain only, k = 4/3, your Aerial A height, Aerial B height for
+   everyone else). Tap a station in the list for the full A-B check. For everyone. ===== */
+function losCheck(A,B,ha,hb,cb){var D=losKm(A,B);if(D<0.01)return cb({same:true,D:D});if(D>500)return cb({far:true,D:D});
+ var N=Math.max(30,Math.min(100,Math.ceil(D*1000/250)+1)),pts=[];for(var i=0;i<N;i++){var t=i/(N-1);pts.push({lat:A.lat+(B.lat-A.lat)*t,lon:A.lon+(B.lon-A.lon)*t,t:t})}
+ losElev(pts,function(el,er){if(!el)return cb({err:er||"no terrain data",D:D});var Re=6371*4/3,hA=el[0]+ha,hB=el[N-1]+hb,minC=1e9;
+  for(var i=1;i<N-1;i++){var t=pts[i].t,d=D*t,c=hA+(hB-hA)*t-(el[i]+d*(D-d)/(2*Re)*1000);if(c<minC)minC=c}cb({blocked:minC<0,minC:minC,D:D})})}
+(function(){var go=$("losGo");if(go&&!$("losAll"))go.insertAdjacentHTML("afterend",' <button class="btn alt" id="losAll">👥 All users</button>');
+ var m=$("losMap");if(m&&!m.querySelector(".losAllL")){m.insertAdjacentHTML("beforeend",'<div class="losAllL" style="position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none"></div>')}})();
+function losAllStart(){var mp=null;try{mp=apMyPos()}catch(e){}mp=mp||lastPos;var me=mp&&isFinite(+mp.lat)&&isFinite(+mp.lon)?{lat:+mp.lat,lon:+mp.lon}:null;
+ if(!me){losMsg("Your location isn't known yet – press 📍 Me (or set it in Settings) and try again.");return}
+ LOS.ha=Math.max(0,Math.min(300,+$("losHA").value||0));LOS.hb=Math.max(0,Math.min(300,+$("losHB").value||0));var seq=++LM.seq;
+ $("losOut").innerHTML='<div class="mut">Finding app users…</div>';$("losProf").style.display="none";
+ lcLoad(function(){var go=function(){if(seq!=LM.seq)return;var U=lcUsers().filter(function(u){return isFinite(u.lat)&&isFinite(u.lon)}).map(function(u){return{call:u.call,name:u.name||"",lat:+u.lat,lon:+u.lon,how:u.how,src:u.src,D:losKm(me,{lat:+u.lat,lon:+u.lon}),res:null}}).sort(function(a,b){return a.D-b.D}).slice(0,60);
+   LM.all={me:me,list:U,seq:seq,done:0};LM.res=null;losAllFit();losMap();losAllList();
+   var i=0;(function next(){if(seq!=LM.seq||!LM.all)return;if(i>=U.length){losAllList();return}var u=U[i++];
+    losCheck(me,u,LOS.ha,LOS.hb,function(r){if(seq!=LM.seq||!LM.all)return;u.res=r;LM.all.done++;losMap();losAllList();setTimeout(next,r.err?1500:200)})})()};
+  try{apLoadFb(go)}catch(e){go()}},true)}
+function losAllFit(){var el=$("losMap"),W=el.offsetWidth||340,H=el.offsetHeight||300,A=LM.all,P=[A.me].concat(A.list.filter(function(u){return u.D<=500})),z;
+ for(z=15;z>3;z--){var x0=1e12,x1=-1e12,y0=1e12,y1=-1e12;P.forEach(function(p){var q=mPx(p.lat,p.lon,z);if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y});if(x1-x0<W-80&&y1-y0<H-80)break}
+ var a0=1e12,a1=-1e12,b0=1e12,b1=-1e12;P.forEach(function(p){var q=mPx(p.lat,p.lon,z);if(q.x<a0)a0=q.x;if(q.x>a1)a1=q.x;if(q.y<b0)b0=q.y;if(q.y>b1)b1=q.y});LM.z=z;LM.c=losLL((a0+a1)/2,(b0+b1)/2,z)}
+function losAllCol(u){var r=u.res;return!r?"#94a3b8":r.blocked?"#ef4444":r.err||r.far||r.same?"#94a3b8":"#22c55e"}
+var _losMap369=losMap;losMap=function(){_losMap369.apply(this,arguments);var el=$("losMap");if(!el||$("los").hidden)return;var L=el.querySelector(".losAllL"),pins=el.querySelectorAll(".losPin"),A=LM.all;
+ Array.prototype.forEach.call(pins,function(p){p.style.display=A?"none":""});if(!A){if(L&&L.innerHTML)L.innerHTML="";return}
+ var W=el.offsetWidth||340,H=el.offsetHeight||300,z=LM.z,ctr=mPx(LM.c.lat,LM.c.lon,z),x0=ctr.x-W/2,y0=ctr.y-H/2,m=mPx(A.me.lat,A.me.lon,z),s="",h="";
+ A.list.forEach(function(u){var q=mPx(u.lat,u.lon,z),col=losAllCol(u),x=q.x-x0,y=q.y-y0;
+  s+='<line x1="'+(m.x-x0)+'" y1="'+(m.y-y0)+'" x2="'+x+'" y2="'+y+'" stroke="#000" stroke-opacity=".35" stroke-width="5"/><line x1="'+(m.x-x0)+'" y1="'+(m.y-y0)+'" x2="'+x+'" y2="'+y+'" stroke="'+col+'" stroke-width="2.5"'+(u.res&&(u.res.blocked===true||u.res.blocked===false)?'':' stroke-dasharray="6 5"')+'/>';
+  h+='<div style="position:absolute;left:'+x+'px;top:'+y+'px;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;background:'+col+';border:2px solid #0b1220"></div><div style="position:absolute;left:'+(x+9)+'px;top:'+(y-8)+'px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap">'+esc(u.call)+'</div>'});
+ h+='<div style="position:absolute;left:'+(m.x-x0)+'px;top:'+(m.y-y0)+'px;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:#f5a524;border:3px solid #fff"></div><div style="position:absolute;left:'+(m.x-x0+11)+'px;top:'+(m.y-y0-8)+'px;font-size:11px;font-weight:700;color:#f5a524;text-shadow:0 0 3px #000,0 0 3px #000">You</div>';
+ var sv=el.querySelector(".losSvg");sv.setAttribute("width",W);sv.setAttribute("height",H);sv.innerHTML=s;L.innerHTML=h};
+function losAllList(){var A=LM.all;if(!A)return;var n=A.list.length,ok=A.list.filter(function(u){return u.res&&u.res.blocked===false}).length,bad=A.list.filter(function(u){return u.res&&u.res.blocked===true}).length;
+ var h='<div class="small"><b>👥 Line of sight from you to '+n+' app user'+(n==1?'':'s')+'</b> – <span style="color:#22c55e">━ clear '+ok+'</span> · <span style="color:#ef4444">━ blocked '+bad+'</span>'+(A.done<n?' · <span class="mut">checking '+(A.done+1)+' of '+n+'…</span>':'')+' <button class="btn sm alt" id="losAllX">✕ Close</button></div>'+
+  '<div class="mut small">Your aerial '+LOS.ha+' m, theirs '+LOS.hb+' m above ground (change the Aerial A / B boxes and press 👥 All users again). Locations are the ones users share in the app (to about 100 m) or show on APRS. Tap a station for the full check.</div>';
+ if(!n)h+='<div class="info">No other app users have a known location at the moment.</div>';
+ h+=A.list.map(function(u){var r=u.res,br=bearing(A.me.lat,A.me.lon,u.lat,u.lon),st=!r?'<span class="mut">…</span>':r.far?'<span class="mut">too far (over 500 km)</span>':r.same?'<span class="mut">same place</span>':r.err?'<span style="color:#f59e0b">'+esc(r.err)+'</span>':r.blocked?'<span style="color:#ef4444">❌ blocked (terrain '+Math.round(-r.minC)+' m above the line)</span>':'<span style="color:#22c55e">✅ clear (by '+Math.round(r.minC)+' m)</span>';
+   return'<div class="small" data-losu="'+esc(u.call)+'" style="display:flex;gap:8px;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--line);cursor:pointer"><b style="min-width:70px">'+esc(u.call)+'</b><span style="min-width:150px">'+losFmtKm(u.D)+' · '+Math.round(br)+'° '+compass(br)+'</span>'+st+'<span class="mut">'+esc(u.how||"")+'</span></div>'}).join("");
+ $("losOut").innerHTML=h}
+$("losAll").onclick=losAllStart;
+$("losOut").addEventListener("click",function(ev){if(ev.target.closest("#losAllX")){LM.seq++;LM.all=null;$("losOut").innerHTML="";LM.c=null;losMap();return}
+ var r=ev.target.closest("[data-losu]"),A=LM.all;if(!r||!A)return;var u=A.list.filter(function(x){return x.call==r.dataset.losu})[0];if(!u)return;
+ LOS.A={lat:+A.me.lat.toFixed(5),lon:+A.me.lon.toFixed(5),label:"Me",q:"",src:"my location"};LOS.B={lat:+u.lat.toFixed(5),lon:+u.lon.toFixed(5),label:u.call,q:"",src:u.src};LM.all=null;losShowInputs();LM.c=null;losMap();losRun()});
+var _losRun369=losRun;losRun=function(){LM.all=null;return _losRun369.apply(this,arguments)};
 </script>
 </body></html>
