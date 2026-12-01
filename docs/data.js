@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.70";
+var APP_VERSION = "3.71";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.71", date:"1 Dec 2026", items:["Test release – no changes. It checks that the new in-app update works: tap Update on the green banner"]},
  {v:"3.70", date:"1 Dec 2026", items:["Android app: Update now downloads and installs inside the app – no browser or Downloads folder. The first time, Android asks you to allow installs from Radio Chat Unlimited (one switch), then shows its usual Update screen. Your settings and logs are kept"]},
  {v:"3.69", date:"1 Dec 2026", items:["Line of sight: new 👥 All users button – a map of every app user with a known location, with a line from you to each one: green where the path is clear, red where terrain blocks it. Tap a station for the full check"]},
  {v:"3.68", date:"1 Dec 2026", items:["Small improvements"]},
