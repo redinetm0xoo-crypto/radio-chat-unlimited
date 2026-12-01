@@ -5847,5 +5847,36 @@ var _xmExLoad374=xmExLoad;
 xmExLoad=function(force){if(!force&&XM.ex&&XM.ex.length&&XM.idle.exSig===XM.idle.sig&&Date.now()-XM.exT<60*60e3)return;if(!force&&XM.idle.paused)return;
  var t0=XM.exT,r=_xmExLoad374.apply(this,arguments);if(XM.exT!==t0)XM.idle.exSig=XM.idle.sig;return r};
 var _admSub374=admSub;admSub=function(s){if(s=="xmit")xmUnpause();return _admSub374.apply(this,arguments)};
+/* v3.75 (Pete 1 Dec 20:21-20:24): no screen can read the database all night.
+   (1) Whole app: no tap / key / scroll for 60 minutes -> every automatic refresh stops (On Air, Net, Net map,
+       broadcasts, APRS, Conditions, GB3XO, AllStar) and a bar says "⏸ Updates paused - tap to carry on". Any tap, or
+       turning the screen back on, carries on and refreshes the screen you're on. Listening, CAT control and XMIT ID
+       listening are not affected (XMIT ID keeps its own pause from v3.74).
+   (2) On Air: each minute only a small check (how many listings + the newest one, 2 reads); the full list is re-read
+       only when that changed, or every 5 minutes. */
+var IDLE={act:Date.now(),paused:false,ms:60*60e3};
+(function(){if(!$("idleBar"))document.body.insertAdjacentHTML("beforeend",'<div id="idleBar" hidden style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:69;max-width:92vw;background:#0f172a;border:1px solid #f59e0b;color:#e2e8f0;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:14px;text-align:center"><b>⏸ Updates paused</b><div class="small mut" style="margin-top:3px">Nobody has touched the app for an hour, so it stopped refreshing (saves data). Tap anywhere to carry on.</div></div>');
+ var tap=function(){IDLE.act=Date.now();if(IDLE.paused)idleResume()};["pointerdown","keydown","touchstart","wheel"].forEach(function(t){document.addEventListener(t,tap,true)});
+ document.addEventListener("visibilitychange",function(){if(!document.hidden)tap()})})();
+function idlePaused(){if(!IDLE.paused&&Date.now()-IDLE.act>IDLE.ms){IDLE.paused=true;var b=$("idleBar");if(b)b.hidden=false}return IDLE.paused}
+function idleResume(){IDLE.paused=false;var b=$("idleBar");if(b)b.hidden=true;
+ setTimeout(function(){var t=curTab;try{if(t=="act")acLoad()}catch(e){}try{if(t=="net")ntLoad()}catch(e){}try{if(t=="aprs")apRefresh(false)}catch(e){}
+  try{if(t=="cond")obLoad(false)}catch(e){}try{if(t=="gb3xo")xoFetch()}catch(e){}try{if(t=="asl")aslFetchAll()}catch(e){}try{bcLoad(bcBanner)}catch(e){}},60)}
+/* automatic refreshes stop while paused (a tap un-pauses before the tapped button runs) */
+(function(){function gate(name,ret){var f=window[name];if(typeof f!="function")return;window[name]=function(){if(idlePaused()){if(ret)return ret.apply(this,arguments);return}return f.apply(this,arguments)}}
+ gate("ntLoad");gate("apRefresh");gate("obLoad");gate("xoFetch");gate("aslFetchAll");
+ gate("lcLoad",function(cb){if(typeof cb=="function")cb()});gate("bcLoad",function(cb){if(typeof cb=="function")cb()})})();
+/* On Air: small check each minute */
+function acProbe(cb){var n=0,R=[null,null],done=function(){if(++n==2)cb(R[0]==null||R[1]==null?null:R.join("|"))},
+ post=function(path,body,i,pick){FB.json(FB.base+path+"?key="+FB.key,{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify(body)},function(ok,j){try{if(ok)R[i]=pick(j)}catch(e){}done()})};
+ post(":runAggregationQuery",{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:"activity"}]},aggregations:[{alias:"n",count:{}}]}},0,function(j){var f=j[0].result.aggregateFields.n;return String(f.integerValue)});
+ post(":runQuery",{structuredQuery:{from:[{collectionId:"activity"}],select:{fields:[{fieldPath:"at"}]},orderBy:[{field:{fieldPath:"at"},direction:"DESCENDING"}],limit:1}},1,function(j){var d=j[0]&&j[0].document;return d?d.name.split("/").pop()+"@"+(d.updateTime||""):"-"})}
+var _acLoad375=acLoad;
+acLoad=function(why){if(why!="tick"){AC.full375=Date.now();acProbe(function(s){if(s)AC.sig375=s});return _acLoad375.apply(this,arguments)}
+ if(idlePaused())return;var self=this,args=arguments;
+ if(!AC.sig375||Date.now()-(AC.full375||0)>5*60e3){AC.full375=Date.now();acProbe(function(s){if(s)AC.sig375=s});return _acLoad375.apply(self,args)}
+ acProbe(function(s){if(s==null||s!==AC.sig375){AC.sig375=s;AC.full375=Date.now();_acLoad375.apply(self,args);return}
+  try{acRender();acDecorate();$("acSrc").textContent="Updated "+new Date().toTimeString().slice(0,5)+" · refreshes every minute"}catch(e){}
+  try{xoLoad()}catch(e){}try{if(curTab=="act")apRefresh(false)}catch(e){}})};
 </script>
 </body></html>
