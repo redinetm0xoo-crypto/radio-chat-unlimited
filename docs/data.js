@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.72";
+var APP_VERSION = "3.73";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.73", date:"1 Dec 2026", items:["Small improvements"]},
  {v:"3.72", date:"1 Dec 2026", items:["CAT control: with the FTX-1 on single receive, only the frequency you are listening on is shown and put on air (it showed both Main and Sub before)","CAT control: on radios with one receiver, only the VFO in use is put on air (not the standby VFO B)"]},
  {v:"3.71", date:"1 Dec 2026", items:["Test release – no changes. It checks that the new in-app update works: tap Update on the green banner"]},
  {v:"3.70", date:"1 Dec 2026", items:["Android app: Update now downloads and installs inside the app – no browser or Downloads folder. The first time, Android asks you to allow installs from Radio Chat Unlimited (one switch), then shows its usual Update screen. Your settings and logs are kept"]},

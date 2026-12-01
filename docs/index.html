@@ -5789,5 +5789,36 @@ catStatus=function(){_catStatus372();var el=$("catSt"),r=catRig(),s=CAT.st;if(!e
 /* XMIT ID known transmitter: the side you transmit on (the selected one) */
 xoFreq=function(){try{if(CAT.t&&Date.now()-CAT.last<5000){var S=catSides(),x=S[CAT.st.sel=="B"?"B":"A"]||S.A||S.B;if(x)return acFmt(x.f)}}catch(e){}
  var M=acMineOf(AC.list||[]);if(M.length==1){var v=acFreqOf(M[0].freq);if(v!=null)return acFmt(v)}return""};
+/* v3.73 (Pete 1 Dec 19:53, far-away station): weak signals are matched and flagged instead of refused.
+   Hiss drop 6-12 dB: best match shown with "📶 Weak signal - less reliable"; never saved, learnt or answered with
+   ✓/✗ (so radio profiles stay clean); no "Who was that?" pop-up. Below 6 dB, and any weak key-up while learning:
+   "Too weak" as before. On Air shows your weak match with 📶 in front. */
+XM.vweakDb=6;XM._wk=false;
+function xmWkNote(F){return'<div class="xwkNote small" style="color:#f59e0b;margin-bottom:4px">📶 <b>Weak signal</b> – the hiss only dropped '+esc(F&&F.q)+' dB ('+XM.weakDb+'+ is reliable). Less reliable – not saved or learnt.</div>'}
+function xmWkBlock(E){var w=(E||[]).some(function(e){return e&&e.F&&e.F.wk});if(w){try{catToast("📶 Weak signal – not saved. A weak key-up would blur the radio's profile; save a stronger one instead.",true)}catch(x){}}return w}
+var _xoWrite373=xoWrite;xoWrite=function(force){if(XM._wk&&XO.m&&XO.m.rad&&String(XO.m.rad).indexOf("📶")!=0)XO.m.rad="📶 "+XO.m.rad;return _xoWrite373.apply(this,arguments)};
+var _xmFile373=xmFile;
+xmFile=function(F,snd){if(!(F&&F.weak&&!XM.learnR&&F.q!=null&&F.q>=XM.vweakDb))return _xmFile373.apply(this,arguments);
+ delete F.weak;F.wk=1;XM._wk=true;var r0=XM.lastRes,ret;
+ try{ret=_xmFile373.apply(this,arguments)}finally{XM._wk=false}
+ var R=XM.lastRes;if(R&&R!==r0&&R.F===F){R.wk=1;R.learn=false;
+  try{if(XM.popQ&&R.id){XM.popQ=XM.popQ.filter(function(x){return x!=R.id});if(XM.popQ.length)xmPopShow();else $("xmPop").hidden=true}}catch(e){}
+  XM._wk=true;try{_xmBigK="";xmBig();xmRenderLast()}catch(e){}XM._wk=false}
+ return ret};
+var _xmBig373=xmBig;xmBig=function(){var r=_xmBig373.apply(this,arguments),R=XM.lastRes,el=$("xmBig");
+ if(el&&R&&R.wk&&!el.querySelector(".xwkNote"))el.insertAdjacentHTML("afterbegin",xmWkNote(R.F));return r};
+var _xmRenderLast373=xmRenderLast;xmRenderLast=function(){var r=_xmRenderLast373.apply(this,arguments),R=XM.lastRes,el=$("xmLast");
+ if(el&&R&&R.wk&&!el.querySelector(".xwkNote"))el.insertAdjacentHTML("afterbegin",xmWkNote(R.F));return r};
+var _xmSaveTo373=xmSaveTo;xmSaveTo=function(e,rid,cb){if(xmWkBlock([e]))return cb&&cb(false);return _xmSaveTo373.apply(this,arguments)};
+var _xmSaveNot373=xmSaveNot;xmSaveNot=function(e,rid,cb){if(xmWkBlock([e]))return cb&&cb(false);return _xmSaveNot373.apply(this,arguments)};
+var _xmSaveNew373=xmSaveNew;xmSaveNew=function(name,E,cb,call){if(xmWkBlock(E))return cb&&cb(false);return _xmSaveNew373.apply(this,arguments)};
+var _xmAlSave373=xmAlSave;xmAlSave=function(A,e,done){if(e&&e.F&&e.F.wk){var m=A&&A.querySelector("[data-almsg]");if(m)m.textContent="📶 Weak signal – not saved (it would blur the radio's profile).";xmWkBlock([e]);return}return _xmAlSave373.apply(this,arguments)};
+var _xmTxRow373=xmTxRow;xmTxRow=function(e,inHist){var h=_xmTxRow373.apply(this,arguments);if(e&&e.F&&e.F.wk&&e.uns)h=h.replace('<div class="xmBtns">','<div class="small" style="color:#f59e0b">📶 Weak signal – can\'t be saved</div><div class="xmBtns">');return h};
+/* weak signal: match only on what noise doesn't swamp - CTCSS tone, CTCSS level, key-up click, PLL waveform
+   (key-up rise, squelch tail, hum, background, hiss shape, key-up / unkey hiss curves are left out) */
+var _xmNums373=xmNums;xmNums=function(a,b){var o=_xmNums373.apply(this,arguments);if(XM._wk){o[1]=o[2]=o[5]=o[6]=o[7]=null}return o};
+var _xmDist373=xmDist;xmDist=function(a,b){if(!XM._wk)return _xmDist373.apply(this,arguments);if(!a||!b||a.mode!=b.mode)return 99;
+ var n=xmNums(a,b),W=[2,1.5,1,1,1,0.7,1,1.2],t=0,w=0;n.forEach(function(v,k){if(v!=null){t+=W[k]*v*v;w+=W[k]}});return w?Math.sqrt(t/w):99};
+var _xmComps373=xmComps;xmComps=function(A,B,tol){var o=_xmComps373.apply(this,arguments);if(XM._wk){for(var k=9;k<=16;k++)o[k]=null}return o};
 </script>
 </body></html>
