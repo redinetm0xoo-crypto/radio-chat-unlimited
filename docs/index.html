@@ -478,7 +478,7 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
 <div id="xmit" data-sub="xmit" hidden>
  <div class="card">
   <h2 style="margin:0 0 4px">📻 XMIT ID <span class="mut small">(admins only – for debugging)</span></h2>
-  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail and unkey, background noise before speech, hum – never the voice) and says which saved radio it is, or ❓ Radio not found. Listening saves nothing: only 🎓 Learn, or 💾 Save on the result / pop-up, saves a transmission (for all admins). Experimental – a guide, not proof.</div>
+  <div class="mut small">Listens to an audio input (radio speaker / line out, or the 9600 data socket into the computer's sound card), cuts out each transmission, measures its "fingerprint" (key-up, CTCSS, squelch tail and unkey, background noise before speech, hum – never the voice) and says which saved radio it is, or ❓ Radio not found. Listening saves nothing: only 🎓 Learn, ✓ under Best match, or 💾 Save on the result / pop-up, saves a transmission (for all admins). Experimental – a guide, not proof.</div>
   <div class="xmGrid">
    <label class="small">Audio input <select id="xmDev"><option value="">Default input</option></select></label>
    <label class="small">What's connected <select id="xmMode"><option value="spk">Speaker / line out (squelched audio)</option><option value="disc">Data socket / discriminator (squelch open, raw)</option></select></label>
@@ -5240,6 +5240,93 @@ var _xmTxRow365=xmTxRow;xmTxRow=function(e,inHist){var h=_xmTxRow365(e,inHist);
   if(e.uns)h=h.replace(/ · (new radio|match \d+%)<\/span>/,function(m,a){return' · '+(e.newR?'❓ radio not found':a+' · '+esc((XM.radios.filter(function(r){return r.id==e.radio})[0]||{}).label||""))+'</span>'})}
  return h};
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-xdell]");if(b&&b.textContent=="Delete?")XM.uns=(XM.uns||[]).filter(function(x){return x.id!=b.dataset.xdell})},true);
-(function(){var l=document.querySelector(".xmLearn");if(l&&!$("xmNoSave"))l.insertAdjacentHTML("afterend",'<div id="xmNoSave" class="small mut" style="margin:4px 0">👂 Listening only identifies – nothing is saved. To save: 🎓 Learn, or 💾 Save on the result / pop-up (pick the radio from the list). Matching ignores the voice – a key-up with no audio is enough.</div>')})();
+(function(){var l=document.querySelector(".xmLearn");if(l&&!$("xmNoSave"))l.insertAdjacentHTML("afterend",'<div id="xmNoSave" class="small mut" style="margin:4px 0">👂 Listening only identifies – nothing is saved. To save: 🎓 Learn, ✓ under Best match (yes, it\'s that radio), or 💾 Save on the result / pop-up (pick the radio from the list). Matching ignores the voice – a key-up with no audio is enough.</div>')})();
+/* ===== v3.66 (Pete 1 Dec 08:29): XMIT ID ✓ / ✗ only on YOUR OWN match. Under "Best match" (XMIT ID tab and your On Air
+   box): ✓ = yes, it's that radio - the reception is saved to your radio (how it learns when you're not in 🎓 Learn);
+   ✗ = no - answer only, nothing saved. Other admins' radios are shown for information only (no ✓ / ✗). ===== */
+function xmSaveTo(e,rid,cb){var rad=XM.radios.filter(function(r){return r.id==rid})[0];if(!rad||!e||!e.uns||!e.F)return cb&&cb(false);
+ var now=new Date().toISOString(),F0=rad.F,n0=rad.n,nF=xmMean(rad.F,e.F,rad.n||1),nn=(rad.n||0)+1;
+ var W=[{update:{name:fbDoc("xmitradios/"+rad.id),fields:FB.enc({f:JSON.stringify(nF).slice(0,6000),n:String(nn),last:now})},updateMask:{fieldPaths:["f","n","last"]}},
+  xmUnsDoc(e,{radio:rad.id,d:"man",call:e.call||"",note:e.note||""})];
+ FB.token(function(t){if(!t)return cb&&cb(false);fbCommit(W,function(ok){if(ok){rad.F=nF;rad.n=nn;rad.last=now;e.uns=false;e.radio=rad.id;e.dm="man";e.newR=false;
+   XM.uns=(XM.uns||[]).filter(function(x){return x.id!=e.id});try{xmExSet(e.id,rad.id,"man",e.F)}catch(x){}if(XM.lastRes&&XM.lastRes.id==e.id){XM.lastRes.rad=rad;XM.lastRes.unsure=false}try{xmRender()}catch(x){}}
+  cb&&cb(ok)})})}
+function xmOwnHtml(){var R=XM.lastRes;if(!R||R.learn||(XM.st=="tx"&&XM.on)||!R.rad||!R.rad.id)return"";var e=xmFindTx(R.id);if(!e)return"";
+ if(e.ans=="busy")return'<div class="small mut">Saving…</div>';
+ if(e.ans=="1"||(!e.uns&&e.dm=="man"))return'<div class="small" style="color:#22c55e">✓ Saved to '+esc((XM.radios.filter(function(r){return r.id==e.radio})[0]||R.rad).label)+'</div>';
+ if(e.ans=="0")return'<div class="small mut">✗ Not that radio – not saved</div>';if(e.ans=="err")return'<div class="small" style="color:#ef4444">Couldn\'t save – try ✓ again</div>'+xmOwnBtns(R);
+ return e.uns?'<div class="small">Is it <b>'+esc(R.rad.label)+'</b>? '+xmOwnBtns(R)+'</div>':""}
+function xmOwnBtns(R){return'<button class="btn sm" data-xown="1" data-xid="'+esc(R.id)+'" title="Yes – save it to this radio" style="padding:1px 9px">✓</button> <button class="btn sm alt" data-xown="0" data-xid="'+esc(R.id)+'" title="No – a different radio (nothing saved)" style="padding:1px 9px">✗</button>'}
+var _xcHtml366=xcHtml;xcHtml=function(){return _xcHtml366.apply(this,arguments).replace(/ <button class="btn sm" data-xc="1"[^>]*>✓<\/button> <button class="btn sm alt" data-xc="0"[^>]*>✗<\/button>/g,"")};
+var _xmBig366=xmBig;xmBig=function(){_xmBig366.apply(this,arguments);var el=$("xmBig");if(!el)return;var h=xmOwnHtml(),box=el.querySelector(".xwBox");
+ if(h){if(!box){var xc=el.querySelector(".xcBox");(xc||el).insertAdjacentHTML(xc?"beforebegin":"beforeend",'<div class="xwBox" style="margin-top:3px"></div>');box=el.querySelector(".xwBox")}if(box.innerHTML!=h)box.innerHTML=h}else if(box)box.remove()};
+/* ===== v3.66 (Pete 1 Dec 08:50-08:54): ✗ = "it's NOT that radio" is saved and learnt from; teaching only from your own
+   listening (other admins' receptions can't be moved / allocated), and only on the receiving radio the radio was learnt on.
+   A ✗ is saved as a reception with no radio of yours (radio "-") and xl = "YOURCALL|radio id|0". It is used two ways:
+   (1) self-learning: the ✗ reception against every reception of that radio counts as a "different radio" pair - the near
+   misses - so the measurements that tell them apart get more weight; (2) matching: a radio is not offered when the new
+   reception is closer to one of its ✗ examples than to the radio's own receptions. ===== */
+function xmMe(){return pfS(QZ.call||"",12)||"?"}
+function xmNegs(me,rid){var k=me+"|";return(XM.ex||[]).filter(function(e){if(e.by!=me||e.radio!="-"||!e.F||!e.xl)return false;var p=String(e.xl).split("|");return p[0]==me&&p[2]=="0"&&(!rid||p[1]==rid)})}
+function xmNegRid(e){return String(e.xl||"").split("|")[1]||""}
+xcTrain=function(me){delete XCM[me];return null};   /* cross-admin ✓ / ✗ are gone (v3.66) */
+xmTrain=function(me){var L=XM.ex.filter(function(e){return e.by==me&&e.dm&&xmX(e.F)&&XM.radios.some(function(r){return r.id==e.radio})}).slice(0,150),cnt={};
+ L.forEach(function(e){cnt[e.radio]=(cnt[e.radio]||0)+1});var good=Object.keys(cnt).filter(function(k){return cnt[k]>=2});
+ var NG=xmNegs(me).filter(function(e){return xmX(e.F)&&cnt[xmNegRid(e)]}).slice(0,60),nPos=L.length;
+ var M={w:XW0.slice(),s:XS.slice(),acc:null,n:L.length,radios:Object.keys(cnt).length,at:Date.now(),kind:"combined",neg:NG.length};
+ if(good.length<2&&!(good.length>=1&&NG.length)||L.length<4){M.why="Needs 2 or more radios with at least 2 labelled receptions each (🎓 Learn, ✓ or the pop-up) – or 1 radio plus some ✗ answers. Matching uses each radio's averaged profile until then.";XM.model[me]=M;xmModelRender();return M}
+ var A=L.concat(NG),n=A.length,C=[];for(var i=0;i<n;i++){C.push([]);for(var j=0;j<i;j++)C[i][j]=xmComps(A[i].F,A[j].F)}
+ var cc=function(i,j){return i>j?C[i][j]:C[j][i]},isN=function(i){return i>=nPos};
+ var same=function(i,j){var a=isN(i),b=isN(j);if(a&&b)return null;if(a)return xmNegRid(A[i])==A[j].radio?false:null;if(b)return xmNegRid(A[j])==A[i].radio?false:null;return A[i].radio==A[j].radio};
+ var loo=function(kind){var ok=0,tot=0;for(var i=0;i<nPos;i++){if(cnt[A[i].radio]<2)continue;var W=xmLearnW(n,C,same,i),Mi={s:W.s,w:xmMask(W.w,kind)},bd=1e9,br=null;
+   for(var j=0;j<nPos;j++){if(i==j)continue;var d=xmDM(cc(i,j),Mi);if(d<bd){bd=d;br=A[j].radio}}
+   for(var j=nPos;j<n;j++){if(xmNegRid(A[j])!=br)continue;var d=xmDM(cc(i,j),Mi);if(d<bd){bd=d;br="✗"}}tot++;if(br==A[i].radio)ok++}return{acc:tot?Math.round(1000*ok/tot)/10:null,tot:tot}};
+ var Ac=loo("combined"),Bs=loo("separate"),kind=Bs.acc>Ac.acc?"separate":"combined",W=xmLearnW(n,C,same,-1);
+ M.kind=kind;M.accC=Ac.acc;M.accS=Bs.acc;M.s=W.s;M.w=xmMask(W.w,kind);
+ var sm=[];for(var i=0;i<nPos;i++){if(cnt[A[i].radio]<2)continue;var bs=1e9;for(var j=0;j<nPos;j++){if(i==j||A[j].radio!=A[i].radio)continue;var d=xmDM(cc(i,j),M);if(d<bs)bs=d}if(bs<1e9)sm.push(bs)}
+ sm.sort(function(a,b){return a-b});M.Dw=Math.max(0.2,sm[Math.floor(sm.length/2)]||1);M.T=Math.max(1.5*M.Dw,(sm[Math.floor(sm.length*0.9)]||M.Dw)*1.25);
+ M.acc=kind=="separate"?Bs.acc:Ac.acc;M.tot=Ac.tot;XM.model[me]=M;xmModelRender();return M};
+var _xmModelRender366=xmModelRender;xmModelRender=function(){_xmModelRender366.apply(this,arguments);try{var M=XM.model[xmMe()],el=$("xmModel");if(M&&el&&M.neg)el.insertAdjacentHTML("beforeend",' <span class="mut">'+M.neg+' ✗ "not that radio" answer'+(M.neg==1?'':'s')+' used.</span>')}catch(e){}};
+xmPick=function(F,me){var M=XM.model[me],S=[],useM=M&&M.acc!=null&&xmX(F);
+ if(XM.learnR){var lr=XM.radios.filter(function(r){return r.id==XM.learnR})[0];if(lr)return{best:lr,bd:0,forced:true,sec:null,sd:99,unsure:false};if(XM.learnR=="__new")return{best:null,bd:99,forced:false,sec:null,sd:99,unsure:true}}
+ XM.radios.forEach(function(r){if(xmRec(r)!=me)return;var d=null,d1=null,NG=xmNegs(me,r.id),dn=null;
+  if(useM){var E=XM.ex.filter(function(e){return e.radio==r.id&&e.by==me&&xmX(e.F)}).slice(0,40);
+   if(E.length){var D=E.map(function(e){return xmDM(xmComps(F,e.F),M)}).sort(function(a,b){return a-b});var k=Math.min(3,D.length);d=0;for(var i=0;i<k;i++)d+=D[i];d=d/k/(2*M.Dw);d1=D[0]/(2*M.Dw)}
+   NG.forEach(function(e){if(!xmX(e.F))return;var v=xmDM(xmComps(F,e.F),M)/(2*M.Dw);if(dn==null||v<dn)dn=v})}
+  if(d==null){if(!r.F)return;d=xmDist(F,r.F);d1=d;NG.forEach(function(e){var v=xmDist(F,e.F);if(dn==null||v<dn)dn=v})}
+  if(dn!=null&&dn<d1)return;   /* closer to a ✗ "not this radio" example than to the radio itself */
+  S.push({r:r,d:d})});
+ S.sort(function(a,b){return a.d-b.d});var b=S[0],s=S[1];
+ return{best:b?b.r:null,bd:b?b.d:99,sec:s?s.r:null,sd:s?s.d:99,lim:useM?M.T/(2*M.Dw)*(XM.strict/12):null,unsure:!b||xmSim(b.d)<70||!!(s&&s.d-b.d<0.25)}};
+/* receiving radio: teach only on the receiving radio a radio was learnt on (when both are known) */
+function xmRxBad(e,rad){if(!e||!rad)return"";var a=e.rx||(e.by==xmMe()?xmRxName():""),b=xmRx(rad);if(!a||!b||a=="not set"||b=="not set"||a==b)return"";return'Learnt on '+b+' – this was heard on '+a}
+/* ✗ saves "not this radio" */
+function xmSaveNot(e,rid,cb){if(!e||!e.uns||!e.F)return cb&&cb(false);var me=xmMe(),xl=(me+"|"+rid+"|0").slice(0,80);
+ FB.token(function(t){if(!t)return cb&&cb(false);fbCommit([xmUnsDoc(e,{radio:"-",d:"x",xl:xl})],function(ok){if(ok){e.uns=false;e.radio="-";e.dm="x";e.xl=xl;XM.uns=(XM.uns||[]).filter(function(x){return x.id!=e.id});
+   if(!(XM.ex||[]).some(function(x){return x.id==e.id}))XM.ex.unshift({id:e.id,radio:"-",by:me,F:e.F,dm:"",at:e.at,xl:xl,rx:e.rx||""});try{xmRender();xmTrainSoon()}catch(x){}}cb&&cb(ok)})})}
+xmOwnHtml=function(){var R=XM.lastRes;if(!R||R.learn||(XM.st=="tx"&&XM.on)||!R.rad||!R.rad.id)return"";var e=xmFindTx(R.id);if(!e||e.by!=xmMe())return"";
+ var lab=esc((XM.radios.filter(function(r){return r.id==R.rad.id})[0]||R.rad).label);
+ if(e.ans=="busy")return'<div class="small mut">Saving…</div>';
+ if(e.ans=="1"||(!e.uns&&e.dm=="man"))return'<div class="small" style="color:#22c55e">✓ Saved to '+esc((XM.radios.filter(function(r){return r.id==e.radio})[0]||R.rad).label)+'</div>';
+ if(e.ans=="0"||e.dm=="x")return'<div class="small" style="color:#f59e0b">✗ Saved: not '+lab+' – it learns from this</div>';
+ var bad=xmRxBad(e,R.rad);if(bad&&e.uns)return'<div class="small mut">'+esc(bad)+' – ✓ / ✗ only on the same receiving radio</div>';
+ if(e.ans=="err")return'<div class="small" style="color:#ef4444">Couldn\'t save – try again</div>'+xmOwnBtns(R);
+ return e.uns?'<div class="small">Is it <b>'+lab+'</b>? '+xmOwnBtns(R)+'</div>':""};
+xmOwnBtns=function(R){return'<button class="btn sm" data-xown="1" data-xid="'+esc(R.id)+'" title="Yes – save it to this radio" style="padding:1px 9px">✓</button> <button class="btn sm alt" data-xown="0" data-xid="'+esc(R.id)+'" title="No – save that it is NOT this radio" style="padding:1px 9px">✗</button>'};
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-xown]");if(!b)return;ev.stopImmediatePropagation();var e=xmFindTx(b.dataset.xid),R=XM.lastRes;if(!e||!R||R.id!=e.id||e.by!=xmMe()||!e.uns)return;
+ var re=function(){_xmBigK="";try{xmBig();if(curTab=="act")xoBoxes()}catch(x){}};if(xmRxBad(e,R.rad))return re();
+ e.ans="busy";re();var rid=R.rad.id,cb=function(ok,v){e.ans=ok?v:"err";re()};
+ if(b.dataset.xown=="0")xmSaveNot(e,rid,function(ok){cb(ok,"0")});else xmSaveTo(e,rid,function(ok){cb(ok,"1")})},true);
+/* other admins' receptions in Recent / history: no radio drop-down, no 🏷️ - they can't be moved or allocated by you */
+var _xmTxRow366=xmTxRow;xmTxRow=function(e,inHist){var h=_xmTxRow366(e,inHist),me=xmMe();
+ if(e.radio=="-"&&e.xl){var p=String(e.xl).split("|"),r=XM.radios.filter(function(x){return x.id==p[1]})[0];if(p[2]=="0")h=h.replace(/<div class="small mut">Only your ✓ \/ ✗ answer is saved[^<]*<\/div>/,'<div class="small" style="color:#f59e0b">✗ not '+esc(r?r.label:"that radio")+'</div>')}
+ if(e.by&&e.by!=me){h=h.replace(/<select data-xre="[^"]*">[\s\S]*?<\/select>/,'<div class="small mut">Heard by '+esc(e.by)+' – only they can allocate it</div>').replace(/<button class="btn sm alt" data-xalloc="[^"]*"[^>]*>🏷️<\/button>/,"")}
+ return h};
+var _xmAlForm366=xmAlForm;xmAlForm=function(e,where){var me=xmMe();if(e&&e.by&&e.by!=me)return'<div class="small mut">Heard by '+esc(e.by)+' – only they can allocate it.</div>';
+ var keep=XM.radios;XM.radios=keep.filter(function(r){return xmRec(r)==me});try{return _xmAlForm366(e,where)}finally{XM.radios=keep}};
+var _xmAlSave366=xmAlSave;xmAlSave=function(A,e,done){var msg=A.querySelector("[data-almsg]"),me=xmMe();if(e&&e.by&&e.by!=me){if(msg)msg.textContent="Heard by "+e.by+" – only they can allocate it.";return}
+ var rv=(A.querySelector('[data-alf="radio"]')||{}).value,rad=XM.radios.filter(function(r){return r.id==rv})[0];
+ if(rad&&xmRec(rad)!=me){if(msg)msg.textContent="That radio was learnt by "+xmRec(rad)+" – save to one of yours.";return}
+ var bad=rad&&xmRxBad(e,rad);if(bad){if(msg)msg.textContent=bad+" – save it on the same receiving radio, or as ➕ New radio.";return}return _xmAlSave366.apply(this,arguments)};
 </script>
 </body></html>

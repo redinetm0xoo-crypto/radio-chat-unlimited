@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.65";
+var APP_VERSION = "3.66";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.66", date:"1 Dec 2026", items:["Small improvements"]},
  {v:"3.65", date:"1 Dec 2026", items:["Small improvements"]},
  {v:"3.64", date:"30 Nov 2026", items:["On air: shows the repeater you picked (Send to radio, Repeaters, Join, GB3XO) instead of guessing from the frequency – useful where repeaters share an output","UK Repeaters: 📻 Send to radio is now its own on/off button, set apart from the search filters"]},
  {v:"3.63", date:"30 Nov 2026", items:["GB3XO now shows at its exact site (Redditch Water Tower) on maps, distances and the line-of-sight tool","New mode FMN (FM narrow) on Activity – 70cm repeaters are sent to your radio as FMN, 2m as FM (📻 CAT control)","UK Repeaters: new 📻 Send to radio tick box – tap a repeater in the list or on the map to tune your radio to it","Yaesu FTX-1: repeaters sent to the radio now set the right shift size too (e.g. −9, +7.6, +1.6 MHz on 70cm), not just + or −"]},
