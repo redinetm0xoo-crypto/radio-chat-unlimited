@@ -4040,7 +4040,7 @@ function xmPics(){Array.prototype.forEach.call(document.querySelectorAll("canvas
  Array.prototype.forEach.call(document.querySelectorAll("canvas[data-xrs]"),function(cv){var r=XM.radios.filter(function(x){return x.id==cv.dataset.xrs})[0];if(r&&r.F)xmDrawShape(cv,[{s:r.F.shape,col:"#f59e0b"}])})}
 var _xmRender343=xmRender;xmRender=function(){_xmRender343.apply(this,arguments);try{
  Array.prototype.forEach.call(document.querySelectorAll("#xmRadios .xmRad"),function(el){var b=el.querySelector("[data-xhist]");if(!b)return;var id=b.dataset.xhist,r=XM.radios.filter(function(x){return x.id==id})[0];if(!r||!r.F)return;
-  var info=el.querySelector(".xmRow > div");info.insertAdjacentHTML("beforeend",'<div class="mut">'+(r.F.sdn>=3?'🧠 learned from '+r.F.sdn+' transmissions':'learning – '+(r.F.sdn||1)+' of 3 transmissions so far')+'</div>'+(r.F.shape?'<canvas class="xmTh xmCv" width="360" height="70" data-xrs="'+esc(id)+'"></canvas>':''))});
+  var info=el.querySelector(".xmRow > div");info.insertAdjacentHTML("beforeend",(r.F.shape?'<canvas class="xmTh xmCv" width="360" height="70" data-xrs="'+esc(id)+'"></canvas>':''))});
  xmPics();xmCmpFill()}catch(e){}};
 /* compare two radios */
 function xmCmpFill(){var A=$("xmCmpA"),B=$("xmCmpB");if(!A)return;var a=A.value||store("xm_cmpA")||"",b=B.value||store("xm_cmpB")||"",R=XM.radios.slice().sort(function(p,q){return String(p.label).localeCompare(String(q.label))});
@@ -5238,8 +5238,8 @@ var _xmMean365=xmMean;xmMean=function(m,F,n){var keep=null;
  else if(m&&m.v==2&&F&&F.v!=2){keep={};XV2.forEach(function(q){if(m[q]!=null)keep[q]=m[q]})}
  var o=_xmMean365(m,F,n);if(keep){XV2.forEach(function(q){delete o[q]});for(var q in keep)o[q]=keep[q];o.v=2}
  if(F&&F.v==2){o.v=2;XV2.forEach(function(q){if(o[q]==null&&F[q]!=null)o[q]=Array.isArray(F[q])?F[q].slice():F[q]})}
- delete o.so;delete o.sog;delete o.uk;delete o.gap;return o};
-var _xmFeat365=xmFeat;xmFeat=function(F){var s=_xmFeat365(F);try{if(F&&F.v==2)s+=" · "+(F.so<9999?"speech "+F.so+" ms after key-up":"no speech (silent key-up)")+(F.bands?" · background measured":"");else if(F&&F.fa)s+=" · older reception – only the key-up before speech is used"}catch(e){}return s};
+ delete o.so;delete o.sog;delete o.uk;delete o.gap;delete o.np;delete o.al;delete o.weak;return o};
+var _xmFeat365=xmFeat;xmFeat=function(F){var s=_xmFeat365(F);try{if(F&&F.v==2&&F.so!=null)s+=" · "+(F.so<9999?"speech "+F.so+" ms after key-up":"no speech (silent key-up)")+(F.bands?" · background measured":"");else if(F&&F.fa&&F.v!=2)s+=" · older reception – only the key-up before speech is used"}catch(e){}return s};
 /* an unsaved reception written in full when you save it (💾 Save / pop-up) or answer ✓ / ✗ */
 function xmUnsDoc(e,extra){var F=e.F||{},o={f:JSON.stringify(F).slice(0,6000),mode:e.mode||F.mode||"disc",snd:(e.snd||"").slice(0,16000),fw:(e.fw||"").slice(0,8000),tl:(e.tl||"").slice(0,8000),by:pfS(e.by||QZ.call||"?",12),g:String(e.g||(window.XGS&&XGS.get(F))||"").slice(0,2000),rx:String(e.rx||"").slice(0,40)};
  for(var k in extra)o[k]=extra[k];return{update:{name:fbDoc("xmitlog/"+e.id),fields:FB.enc(o)},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}}
@@ -5388,7 +5388,7 @@ var _xmRenderLast367=xmRenderLast;xmRenderLast=function(){var R=XM.lastRes;if(R&
 var _xmBig367=xmBig;xmBig=function(){var R=XM.lastRes;if(R&&R.weak&&!(XM.st=="tx"&&XM.on)){var el=$("xmBig");if(el){var h=xmWeakHtml(R);if(el.innerHTML!=h)el.innerHTML=h;_xmBigK=""}return}return _xmBig367.apply(this,arguments)};
 /* 48 kHz clips go with a reception when it is saved */
 var _xmUnsDoc367=xmUnsDoc;xmUnsDoc=function(e,extra){var w=_xmUnsDoc367(e,extra);if(e.k48)w.update.fields.k48={stringValue:String(e.k48).slice(0,20000)};if(e.u48)w.update.fields.u48={stringValue:String(e.u48).slice(0,20000)};return w};
-var _xmFeat367=xmFeat;xmFeat=function(F){var s=_xmFeat367(F);try{if(F&&F.q!=null)s+=" · quieting "+F.q+" dB"+(F.al?" (key-up lined up to 0.02 ms)":"");if(F&&F.v==2&&F.np!=null)s+=" · pauses "+(F.gap||0)+" ms";if(F&&F.weak)s+=" · TOO WEAK"}catch(e){}return s};
+var _xmFeat367=xmFeat;xmFeat=function(F){var s=_xmFeat367(F);try{if(F&&F.q!=null)s+=" · quieting "+F.q+" dB"+(F.al?" (key-up lined up to 0.02 ms)":"");if(F&&F.v==2&&F.np!=null&&F.so!=null)s+=" · pauses "+(F.gap||0)+" ms";if(F&&F.weak)s+=" · TOO WEAK"}catch(e){}return s};
 /* sessions: receptions more than 2 hours apart are different sessions */
 function xmSessOf(list){var t=list.map(function(e,i){return{i:i,t:new Date(e.at).getTime()||0}}).sort(function(a,b){return a.t-b.t}),S=new Array(list.length),s=0,last=null;
  t.forEach(function(o){if(last!=null&&o.t-last>2*3600e3)s++;S[o.i]=s;last=o.t});return S}
