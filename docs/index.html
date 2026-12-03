@@ -2308,7 +2308,7 @@ var _showTab37=showTab;showTab=function(t){_showTab37(t);if(t=="exam")exSetup()}
 </script>
 <script>
 /* --- v3.8: APRS - aprs.fi live map tab + app users' APRS positions (base call and -1..-9) shown with distance on Activity --- */
-var AP={near:25,ssids:["","-1","-2","-3","-4","-5","-6","-7","-8","-9"],users:{},pos:{},busy:false,lastRun:+store("ap_last")||0,mapKey:""};
+var AP={near:25,ssids:["","-1","-2","-3","-4","-5","-6","-7","-8","-9"],users:{},pos:{},posAt:{},posOk:false,busy:false,lastRun:+store("ap_last")||0,mapKey:""};
 /* Pete's (M0PTN) aprs.fi key is built in - aprs.fi confirmed this is fine (24 Nov 2026). A key typed in the box overrides it. */
 var AP_KEY_DEFAULT="209605.7aHWBxNlpG57c1";
 function apKey(){return AP_KEY_DEFAULT}   /* v3.51: own keys removed – always the built-in key */
@@ -2355,7 +2355,7 @@ function apLoadFb(cb,force){if(!force&&Date.now()-(AP.fbAt||0)<(curTab=="aprs"?5
  AP.fbAt=Date.now();var n=3;function done(){if(--n==0)cb&&cb()}
  apLoadKnown(done);
  FB.json(FB.base+"/users?pageSize=300&key="+FB.key,{cache:"no-store"},function(ok,j){if(ok){AP.users={};((j&&j.documents)||[]).map(FB.dec).forEach(function(u){if(u.call)AP.users[u.call]=u})}done()});
- FB.json(FB.base+"/aprs?pageSize=300&key="+FB.key,{cache:"no-store"},function(ok,j){if(ok){AP.pos={};AP.posAt={};((j&&j.documents)||[]).map(FB.dec).forEach(function(d){AP.posAt[d.call]=d.at;try{var p=d.pos?JSON.parse(d.pos):null;if(p&&p.lat!=null)AP.pos[d.call]=p}catch(e){}})}done()})}
+ FB.json(FB.base+"/aprs?pageSize=300&key="+FB.key,{cache:"no-store"},function(ok,j){if(ok){AP.pos={};AP.posAt={};AP.posOk=true;((j&&j.documents)||[]).map(FB.dec).forEach(function(d){AP.posAt[d.call]=d.at;try{var p=d.pos?JSON.parse(d.pos):null;if(p&&p.lat!=null)AP.pos[d.call]=p}catch(e){}})}done()})}
 /* look up every app user (and anyone showing on air) on aprs.fi: CALL, CALL-1 ... CALL-9, newest position wins; 2 callsigns per request (20 names) */
 function apRefresh(force){var key=apKey(),maxAge=curTab=="aprs"?60e3:5*60e3;apLoadFb(function(){acRender();
  if(!key||AP.busy)return;if(!force&&Date.now()-AP.lastRun<(curTab=="aprs"?50e3:5*60e3))return;
@@ -2371,7 +2371,8 @@ function apRefresh(force){var key=apKey(),maxAge=curTab=="aprs"?60e3:5*60e3;apLo
     if(!best[b]||t>best[b].t)best[b]={n:String(e.name).slice(0,12),lat:+(+e.lat).toFixed(5),lng:+(+e.lng).toFixed(5),t:t,sym:String(e.symbol||"").slice(0,2),c:String(e.comment||"").slice(0,60)}});
    var W=[];B.forEach(function(c){if(best[c])found++;var old=AP.pos[c],same=best[c]?(old&&old.t==best[c].t&&old.lat==best[c].lat&&old.lng==best[c].lng):!old,
      recent=AP.posAt&&AP.posAt[c]&&Date.now()-new Date(AP.posAt[c])<30*60e3;
-    if(best[c])AP.pos[c]=best[c];else delete AP.pos[c];if(same&&recent)return;AP.posAt[c]=new Date().toISOString();   /* v3.25: write only what changed */
+    if(best[c])AP.pos[c]=best[c];else delete AP.pos[c];if(same&&recent)return;if(!AP.posOk)return;   /* v3.78: saved positions not read yet - show, but don't write */
+    AP.posAt[c]=new Date().toISOString();   /* v3.25: write only what changed */
     W.push({update:{name:fbDoc("aprs/"+c),fields:FB.enc({call:c,pos:best[c]?JSON.stringify(best[c]):""})},updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]})});
    if(!W.length)return setTimeout(next,1200);fbCommit(W,function(){setTimeout(next,1200)})};
   x.onerror=x.ontimeout=function(){fail++;setTimeout(next,1500)};x.send()})()})}
