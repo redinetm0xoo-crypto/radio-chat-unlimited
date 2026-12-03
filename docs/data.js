@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.76";
+var APP_VERSION = "3.77";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.77", date:"3 Dec 2026", items:["Tap M0XOO at the top for a note about the club callsign – anyone with a Full licence can use it – with a button for its QRZ page","Small improvements"]},
  {v:"3.76", date:"3 Dec 2026", items:["Help: a guide to every page of the app, with screenshots – tap Help at the bottom of any page. It only shows the pages you can use, and it's updated with every release"]},
  {v:"3.75", date:"1 Dec 2026", items:["Saves data: if nobody touches the app for an hour, it stops refreshing (a bar says Updates paused) – tap anywhere to carry on","On Air checks for changes each minute and only re-reads the whole list when something changed"]},
  {v:"3.74", date:"1 Dec 2026", items:["Small improvements"]},
