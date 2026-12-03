@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.78";
+var APP_VERSION = "3.79";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.79", date:"3 Dec 2026", items:["Small improvements"]},
  {v:"3.78", date:"3 Dec 2026", items:["APRS: fixed an error when the app couldn't load the saved APRS positions"]},
  {v:"3.77", date:"3 Dec 2026", items:["Tap M0XOO at the top for a note about the club callsign – anyone with a Full licence can use it – with a button for its QRZ page","Small improvements"]},
  {v:"3.76", date:"3 Dec 2026", items:["Help: a guide to every page of the app, with screenshots – tap Help at the bottom of any page. It only shows the pages you can use, and it's updated with every release"]},
