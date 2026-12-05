@@ -6590,12 +6590,13 @@ var RDN_FWB="radio-chat-unlimited-m0xoo.firebasestorage.app";
 /* the Mini's MM9PDY link stays in its list; put the Redinet downloads after the list */
 function rdnFwSize(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB"}
 function rdnFwList(force,cb){var F=RDN.fw||(RDN.fw={});if(!force&&F.list&&Date.now()-F.at<300000)return cb(F.list);
- FB.token(function(t){if(!t)return cb(null);FB.json(FB.base+"/firmware?pageSize=100&key="+FB.key,{headers:{Authorization:"Bearer "+t},cache:"no-store"},function(ok,j){
-  if(!ok)return cb(F.list||null);F.list=(j.documents||[]).map(function(d){return FB.dec(d)});F.at=Date.now();cb(F.list)})})}
+ FB.token(function(t){if(!t)return cb(null);FB.json(FB.base+"/firmware?pageSize=100&key="+FB.key,{headers:{Authorization:"Bearer "+t},cache:"no-store"},function(ok,j,st){
+  if(!ok)return cb(st==403?"denied":(F.list||null));F.list=(j.documents||[]).map(function(d){return FB.dec(d)});F.at=Date.now();cb(F.list)})})}
 function rdnFwDlDraw(force){var box=document.querySelector("#rdnFwBody .rdnFwDl");if(!box)return;var k=box.dataset.r;
  box.innerHTML='<div class="mut small">Checking for firmware…</div>';
  rdnFwList(force,function(L){if(!box.isConnected)return;var h="";
   if(L===null){h='<p class="mut small">Couldn\'t check for firmware files (offline?).</p>'}
+  else if(L=="denied"){h='<p><b>Redinet firmware</b> \u2013 downloads need your callsign PIN on this device and Redinet Mesh access for your level.</p>'}
   else{var my=L.filter(function(f){return f.radio==k}).sort(function(a,b){return String(b.at).localeCompare(String(a.at))});
    if(!my.length)h='<p><b>Redinet firmware</b> – <i>not released yet</i>.</p>';
    else{h='<div style="display:flex;flex-direction:column;gap:6px;margin:4px 0">'+my.map(function(f){
@@ -6613,7 +6614,7 @@ function rdnFwAdmHtml(k){return'<details style="margin-top:8px"><summary class="
 function rdnFwMsg(t,bad){var m=$("rdnFwMsg");if(m){m.textContent=t;m.style.color=bad?"#ef4444":""}}
 function rdnFwHex(buf){return crypto.subtle.digest("SHA-256",buf).then(function(d){return Array.prototype.map.call(new Uint8Array(d),function(b){return("0"+b.toString(16)).slice(-2)}).join("")})}
 function rdnFwUrl(path){return"https://firebasestorage.googleapis.com/v0/b/"+RDN_FWB+"/o/"+encodeURIComponent(path)}
-function rdnFwDownload(id){var f=((RDN.fw||{}).list||[]).filter(function(x){return x.id==id})[0];if(!f)return;
+function rdnFwDownload(id){var f=(((RDN.fw||{}).list||[]).filter||function(){return[]}).call((RDN.fw||{}).list||[],function(x){return x.id==id})[0];if(!f)return;
  if(!WEB)return rdnFwMsg("Download firmware in the web app on a computer – that's where you flash the radio.",true);
  if(!FB.admin&&PN.st!="ok")return rdnFwMsg("Downloads need your callsign PIN on this device. Set or enter it first (Settings).",true);
  rdnFwMsg("Downloading "+f.name+"…");
@@ -6628,7 +6629,7 @@ function rdnFwId(k,lab,ver){return(k+"-"+lab+"-"+ver).toLowerCase().replace(/[^a
 function rdnFwUpload(k){if(!FB.admin)return;var fi=$("rdnFwFile"),lab=$("rdnFwLab").value.trim(),ver=$("rdnFwVer").value.trim(),notes=$("rdnFwNotes").value.trim(),file=fi&&fi.files&&fi.files[0];
  if(!lab||!ver||!file)return rdnFwMsg("Fill in which radios, the version and pick the file.",true);
  if(file.size>8*1024*1024)return rdnFwMsg("Files up to 8 MB only.",true);
- var id=rdnFwId(k,lab,ver),name=file.name.replace(/[^A-Za-z0-9_.() -]+/g,"_").slice(0,100),path="firmware/"+k+"/"+id+"/"+name,b=$("rdnFwUp");b.disabled=true;rdnFwMsg("Uploading…");
+ var id=rdnFwId(k,lab,ver),name=file.name.replace(/[^A-Za-z0-9_.() -]+/g,"_").slice(0,100),rnd=Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)),function(b){return("0"+b.toString(16)).slice(-2)}).join(""),path="firmware/"+k+"/"+rnd+"/"+name,b=$("rdnFwUp");b.disabled=true;rdnFwMsg("Uploading…");
  file.arrayBuffer().then(function(buf){return rdnFwHex(buf).then(function(sha){return new Promise(function(res,rej){FB.token(function(t){if(!t)return rej(new Error("Not signed in."));
   fetch("https://firebasestorage.googleapis.com/v0/b/"+RDN_FWB+"/o?uploadType=media&name="+encodeURIComponent(path),{method:"POST",headers:{Authorization:"Firebase "+t,"Content-Type":"application/octet-stream"},body:buf}).then(function(r){
    if(!r.ok)throw new Error("Upload refused ("+r.status+").");
