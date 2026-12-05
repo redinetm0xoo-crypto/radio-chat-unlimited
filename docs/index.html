@@ -6633,7 +6633,8 @@ function rdnFwUpload(k){if(!FB.admin)return;var fi=$("rdnFwFile"),lab=$("rdnFwLa
  file.arrayBuffer().then(function(buf){return rdnFwHex(buf).then(function(sha){return new Promise(function(res,rej){FB.token(function(t){if(!t)return rej(new Error("Not signed in."));
   fetch("https://firebasestorage.googleapis.com/v0/b/"+RDN_FWB+"/o?uploadType=media&name="+encodeURIComponent(path),{method:"POST",headers:{Authorization:"Firebase "+t,"Content-Type":"application/octet-stream"},body:buf}).then(function(r){
    if(!r.ok)throw new Error("Upload refused ("+r.status+").");
-   fbCommit([{update:{name:fbDoc("firmware/"+id),fields:FB.enc({radio:k,label:lab,ver:ver,name:name,path:path,size:buf.byteLength,sha:sha,notes:notes,by:(lvCall()||"").slice(0,12)})},
+   var fl=FB.enc({radio:k,label:lab,ver:ver,name:name,path:path,sha:sha,notes:notes,by:(lvCall()||"").slice(0,12)});fl.size={integerValue:String(buf.byteLength)};
+   fbCommit([{update:{name:fbDoc("firmware/"+id),fields:fl},
     updateTransforms:[{fieldPath:"at",setToServerValue:"REQUEST_TIME"}]}],function(ok,st){ok?res():rej(new Error("File uploaded but the list entry was refused ("+st+")."))})}).catch(rej)})})})})
  .then(function(){b.disabled=false;rdnFwDlDraw(true);setTimeout(function(){rdnFwMsg("✓ Added "+name+".")},300)}).catch(function(e){b.disabled=false;rdnFwMsg(e.message||String(e),true)})}
 function rdnFwRemove(id){if(!FB.admin)return;var f=((RDN.fw||{}).list||[]).filter(function(x){return x.id==id})[0];if(!f)return;
