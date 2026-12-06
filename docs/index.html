@@ -6970,8 +6970,12 @@ function rdnFlashStart(box){var k=box.dataset.r,f=rdnFlashFile(k),sel=rdnFwSel(k
 function FlPort(port){this.port=port;this.q=[];this.r=null;this.w=null;this.baud=0;this.open_=false}
 FlPort.prototype.open=function(baud){var me=this;return this.port.open({baudRate:baud,bufferSize:65536}).then(function(){me.baud=baud;me.open_=true;
   return(me.port.setSignals?me.port.setSignals({dataTerminalReady:false,requestToSend:false}).catch(function(){}):Promise.resolve())}).then(function(){
-  me.w=me.port.writable.getWriter();var rd=me.r=me.port.readable.getReader();
-  (function next(){rd.read().then(function(x){if(x.done)return;if(x.value)for(var i=0;i<x.value.length;i++)me.q.push(x.value[i]);next()},function(){})})()})};
+  me.w=me.port.writable.getWriter();me.errs=[];
+  /* v3.89: a radio restarting puts a break / framing error on the line; Web Serial then ends that reader (pyserial
+     just carries on). Take a new reader and keep going - found flashing Pete's Mini 6 Dec 13:14. */
+  (function pump(){if(!me.open_||!me.port.readable)return;var rd;try{rd=me.r=me.port.readable.getReader()}catch(e){return setTimeout(pump,20)}
+   (function next(){rd.read().then(function(x){if(x.done){try{rd.releaseLock()}catch(e){}return}if(x.value)for(var i=0;i<x.value.length;i++)me.q.push(x.value[i]);next()},
+    function(e){me.errs.push(e&&e.name);try{rd.releaseLock()}catch(_){}setTimeout(pump,0)})})()})()})};
 FlPort.prototype.close=function(){var me=this;if(!this.open_)return Promise.resolve();this.open_=false;
  return Promise.resolve(me.r?me.r.cancel().catch(function(){}):0).then(function(){try{me.r.releaseLock()}catch(e){}try{me.w.releaseLock()}catch(e){}return me.port.close().catch(function(){})})};
 FlPort.prototype.rebaud=function(b){var me=this;return this.close().then(function(){me.q=[];return me.open(b)})};
@@ -6980,7 +6984,9 @@ function flSleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function flCrc(a,o,n){var c=0;for(var i=0;i<n;i++){c^=a[o+i]<<8;for(var j=0;j<8;j++)c=c&0x8000?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c}
 /* ---- Quansheng UV-K5 bootloader (V1 DP32G030 / V2 PY32F030), 38400 8N1. Frames: AB CD | len u16 LE | XOR(msg + CRC-16/
    XMODEM LE) | DC BA; msg = type u16 LE, length u16 LE, data. Beacon 0x0518 (bootloader version at msg offset 20);
-   version 0x0530; write 0x0519 = 256-byte blocks (address big-endian at msg 8-9); reply 0x051A echoes the address ---- */
+   version 0x0530 "*OEFW-LOSEHU", then wait for the next beacon; write 0x0519 = 256-byte blocks, msg 8-9 block number LE,
+   10-11 number of blocks LE, 12-15 01 00 00 00, data zero-padded; reply 0x051A echoes 8-9. v3.89: byte-for-byte what
+   Multi-UVTools sends (recorded 6 Dec against a simulated bootloader) ---- */
 var K5X=[0x16,0x6c,0x14,0xe6,0x2e,0x91,0x0d,0x40,0x21,0x35,0xd5,0x40,0x13,0x03,0xe9,0x80],K5_MAX=0xF000;
 function k5Frame(msg){var n=msg.length,o=new Uint8Array(n+8),c=flCrc(msg,0,n);o[0]=0xAB;o[1]=0xCD;o[2]=n&255;o[3]=n>>8;
  for(var i=0;i<n+2;i++){var b=i<n?msg[i]:i==n?c&255:c>>8;o[4+i]=b^K5X[i%16]}o[n+6]=0xDC;o[n+7]=0xBA;return o}
@@ -7003,11 +7009,11 @@ function k5Flash(port,img,model,U){var P=new FlPort(port),ver="";
   if(model=="V1"&&!v1||model=="V2"&&!v2)throw new Error("You chose "+model+" but the radio's bootloader is "+(ver||"unknown")+" ("+(v1?"V1":v2?"V2":"unknown model")+"). Nothing was written – choose the right radio and try again.");
   var vp=(ver.match(/^(\d+)\.(\d+)\.(\d+)/)||[]);if(v1&&+vp[1]==5&&(+vp[2]>0||+vp[3]>=3))throw new Error("This radio's bootloader ("+ver+") only takes encrypted firmware – Redinet can't be flashed to it yet. Nothing was written.");
   U.st("Radio found (bootloader "+ver+"). Writing…");
-  var m=new Uint8Array(20),vs="*.01.23";m[0]=0x30;m[1]=0x05;m[2]=0x10;for(var i=0;i<vs.length;i++)m[4+i]=vs.charCodeAt(i);
-  return P.write(k5Frame(m)).then(function(){return flSleep(200)}).then(function(){P.q=[]})})
+  var m=new Uint8Array(20),vs="*OEFW-LOSEHU";m[0]=0x30;m[1]=0x05;m[2]=0x10;for(var i=0;i<vs.length;i++)m[4+i]=vs.charCodeAt(i);
+  return P.write(k5Frame(m)).then(function(){return k5Next(P,function(f){return f.type==0x0518},3000)}).then(function(f){if(!f)throw new Error("The radio stopped answering after the version check. Nothing was written – switch it off, put it back in flash mode and try again.");P.q=[]})})
  .then(function(){var nb=Math.ceil(img.length/256),b=0,tries=0;return new Promise(function(res,rej){(function blk(){if(b>=nb)return res();var off=b*256,len=Math.min(256,img.length-off),m=new Uint8Array(272);
-   m.set([0x19,0x05,0x0C,0x01,0x8A,0x8D,0x9F,0x1D,off>>8&255,off&255,0xF0,0x00,len&255,len>>8,0,0]);m.set(img.subarray(off,off+len),16);
-   P.write(k5Frame(m)).then(function(){return k5Next(P,function(f){return f.type==0x051A&&f.m.length>=10&&f.m[8]==(off>>8&255)&&f.m[9]==(off&255)},3000)}).then(function(f){
+   m.set([0x19,0x05,0x0C,0x01,0x8A,0x8D,0x9F,0x1D,b&255,b>>8&255,nb&255,nb>>8&255,0x01,0x00,0x00,0x00]);m.set(img.subarray(off,off+len),16);
+   P.write(k5Frame(m)).then(function(){return k5Next(P,function(f){return f.type==0x051A&&f.m.length>=10&&f.m[8]==(b&255)&&f.m[9]==(b>>8&255)},3000)}).then(function(f){
     if(!f){if(++tries>3)return rej(new Error("The radio stopped answering at block "+(b+1)+" of "+nb+". Switch it off, put it back in flash mode and flash again (the bootloader is safe)."));U.log("no answer for block "+(b+1)+", sending again");return blk()}
     tries=0;b++;U.bar(b*100/nb);if(b%16==0||b==nb)U.log("written "+b+"/"+nb);blk()}).catch(rej)})()})})
  .then(function(){return P.close()}).then(function(){return"✓ Done – "+img.length+" bytes written. Switch the radio off and on: it should show REDINET and the version."},
@@ -7035,17 +7041,17 @@ function miniFlash(port,img,U){var P=new FlPort(port),S={phase:"listen",rate:MN.
   else if(cmd==MN.DATA){var off=u32(d,0),n=u32(d,4);ok=n<=MN.MAX&&off+n<=img.length&&d.length==8+n&&same(d.subarray(8),img.subarray(off,off+n))}
   else if(cmd==MN.RESULT||cmd==MN.LENGTH)ok=same(S.last[cmd],d);
   if(!ok)throw new Error("Refused to send an unexpected frame (cmd "+cmd+") – stopped.")}
- function send(frames,sw){var nb=0;frames.forEach(check);return frames.reduce(function(p,f){nb+=f.length;return p.then(function(){return P.write(f)})},Promise.resolve()).then(function(){
+ function send(frames,sw){var nb=0;frames.forEach(check);frames.forEach(function(f){if(f[4]!=MN.DATA||S.reads<3)U.log("tx cmd "+f[4]+" ["+(f.length-7)+"]"+(f[4]==MN.BAUD?" "+u32(f,5):""))});return frames.reduce(function(p,f){nb+=f.length;return p.then(function(){return P.write(f)})},Promise.resolve()).then(function(){
   if(!sw)return;return flSleep(nb*10000/link.rate+40).then(function(){return P.rebaud(sw)}).then(function(){link.rate=sw;link.sw=Date.now();U.log("link now "+sw+" baud")})})}
  function ldr(){S.rate=MN.LDR;return[[mnFrame(MN.BAUD,le32(MN.LDR))],MN.LDR]}
- function onFrame(f){var c=f.cmd,d=f.d;S.last[c]=d;
+ function onFrame(f){var c=f.cmd,d=f.d;S.last[c]=d;S.rx=(S.rx||0)+1;if(c!=MN.DATA||S.reads<3||Date.now()-(S.lr||0)>2000){S.lr=Date.now();U.log("rx cmd "+c+" ["+d.length+"] "+(c==MN.DATA&&d.length>=8?"0x"+u32(d,0).toString(16)+"+0x"+u32(d,4).toString(16):Array.prototype.map.call(d.subarray(0,8),function(x){return("0"+x.toString(16)).slice(-2)}).join(" "))+" ("+S.phase+" @"+link.rate+")")}
   if(c==MN.BAUD){if(S.phase=="listen"){S.phase="loader";U.log("loader talked first: carrying on an interrupted update");return ldr()}
    if(S.phase=="ping"){if(!d.length){S.phase="app";U.log("radio answered: update mode");return[[mnFrame(MN.BAUD,le32(MN.APP))]]}return[[]]}
    if(S.phase=="app"){if(S.reads>0){S.phase="loader";U.log("radio restarting into its loader");return ldr()}return[[]]}
    if(S.phase=="loader")return[[mnFrame(MN.BAUD,le32(MN.LDR))]];return[[]]}
   if(c==MN.DATA){if(S.phase=="listen"||S.phase=="done"||d.length<8)return[[]];var off=u32(d,0),n=u32(d,4);S.reads++;
    if(off+n>img.length)throw new Error("The radio asked for data outside the firmware – stopped.");if(n>MN.MAX)throw new Error("The radio asked for too much at once – stopped.");
-   if(S.phase=="loader"&&S.area){S.top=Math.max(S.top,off+n);U.bar(Math.min(99,S.top*100/Math.min(S.area,img.length)))}
+   if(S.phase=="loader"&&S.area){S.top+=n;U.bar(Math.min(99,S.top*100/Math.min(S.area,img.length)))}   /* the loader reads from the top down: count bytes sent */
    var o=new Uint8Array(8+n);o.set(d.subarray(0,8));o.set(img.subarray(off,off+n),8);return[[mnFrame(MN.DATA,o)]]}
   if(c==MN.LENGTH){S.len=true;if(S.phase=="loader"&&d.length>=4){S.area=u32(d,0);U.st("The radio is erasing its old firmware – don't switch off or unplug…");U.log("LENGTH 0x"+S.area.toString(16)+": erasing");return[[mnFrame(MN.LENGTH,d)]]}return[[]]}
   if(c==MN.RESULT){if(!d.length)return[[]];if(S.result==null){S.result=d[0];S.rphase=S.phase}S.phase="done";return[S.rphase=="loader"?[mnFrame(MN.RESULT,d)]:[]]}
@@ -7061,7 +7067,8 @@ function miniFlash(port,img,U){var P=new FlPort(port),S={phase:"listen",rate:MN.
  .then(function(){var retries=0,quiet=Date.now();U.st("Sending the firmware – the radio asks for it piece by piece (about 4 minutes)…");
   return new Promise(function(res,rej){(function loop(){if(S.phase=="done")return res();
     var hello=link.sw!=null,fast=S.phase=="loader"&&link.rate==MN.LDR&&S.area!=null&&!hello;
-    next(hello?1500:fast?4000:60000).then(function(f){
+    var w0=Date.now(),tk=setInterval(function(){U.log("waiting "+Math.round((Date.now()-w0)/1000)+" s ("+S.phase+" @"+link.rate+", reads "+S.reads+", stray bytes "+S.junk+", bad frames "+S.bad+", line errors "+(P.errs||[]).join(" ")+")")},5000);
+    next(hello?1500:fast?4000:60000).then(function(f){clearInterval(tk);
      if(!f){if(hello&&retries<5){retries++;U.log("no hello at 38400: back to 9600");return P.rebaud(MN.APP).then(function(){link.rate=MN.APP;link.sw=null}).then(loop,rej)}
       if(fast&&Date.now()-quiet<60000){U.log("loader quiet 4 s: checking 9600 for a restarted loader");
        return P.rebaud(MN.APP).then(function(){link.rate=MN.APP;link.sw=null;return next(3000)}).then(function(h){
@@ -7081,6 +7088,15 @@ function miniFlash(port,img,U){var P=new FlPort(port),S={phase:"listen",rate:MN.
  R("– Redinet 1.0 is built and being checked on the radios; the test firmware works on air (5 miles direct confirmed) and links to this app by USB.","– Redinet 1.1 is out as Alpha (1.0 confirmed on air 6 Dec; the test firmware reached 5 miles direct); it links to this app by USB.");
  R("Redinet R1.2 links to this app by USB (being checked); Bluetooth to this app is planned as a separate build.","Redinet R1.3 is out as Alpha and links to this app by USB; Bluetooth to this app is planned as a separate build.");
  R("Updated 6 Dec 2026","Updated "+RDN_INFO_UPD);var h=$("rdnHow");if(h)h.innerHTML=RDN_HOW})();
+
+/* v3.89: the Redinet USB link keeps reading after a line error (break / framing) instead of dropping the link */
+rdnUsbOpen=function(port,baud){return port.open({baudRate:baud}).then(function(){var u={port:port,w:port.writable.getWriter(),r:null,baud:baud};RDN.usb=u;RDN.buf=[];RDN.esc=false;
+  (function pump(){if(RDN.usb!==u||!port.readable)return;var rd;try{rd=u.r=port.readable.getReader()}catch(e){return setTimeout(pump,20)}
+   (function next(){rd.read().then(function(x){if(x.done){try{rd.releaseLock()}catch(e){}if(RDN.usb===u&&RDN.link=="usb")rdnLost("The USB link closed.");return}
+     if(x.value&&RDN.usb===u)rdnFeed(x.value);next()},function(e){try{rd.releaseLock()}catch(_){}
+     if(e&&/Break|Framing|Parity|BufferOverrun/.test(e.name||"")&&port.readable){RDN.buf=[];RDN.esc=false;return setTimeout(pump,0)}
+     if(RDN.usb===u&&RDN.link=="usb")rdnLost("The USB cable was unplugged.")})})()})();
+  return u})};
 
 </script>
 </body></html>
