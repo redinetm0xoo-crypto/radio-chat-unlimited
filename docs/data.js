@@ -199,9 +199,10 @@ var EMERG_DEFAULTS = [
 // v1.0 defaults - used to carry over any frequencies the user added themselves in v1.0
 var EMERG_V10_DEFAULTS = ["51.010000|FM","28.330000|USB","28.330000|FM","14.130000|USB","7.060000|LSB"];
 
-var APP_VERSION = "3.86";
+var APP_VERSION = "3.87";
 var REDDITCH = {lat:52.306901, lon:-1.941535};
 var VERSIONS = [
+ {v:"3.87", date:"6 Dec 2026", items:["Small improvements"]},
  {v:"3.86", date:"5 Dec 2026", items:["Small improvements"]},
  {v:"3.85", date:"5 Dec 2026", items:["Small improvements"]},
  {v:"3.84", date:"5 Dec 2026", items:["Small improvements"]},
