@@ -284,7 +284,7 @@ body.lvG #ntNow,body.lvG #ntSaveHd,body.lvG #ntCall,body.lvG #ntAdd,body.lvG #nt
  <div class="btns"><button class="btn" id="cmSave">Save</button><button class="btn alt" id="cmSkip">Not licensed / skip for now</button></div>
  <div id="cmConsent" hidden style="margin-top:12px;border:1px solid #f5a524;border-radius:12px;padding:12px;background:#1c1405">
   <b>Your information</b>
-  <div class="small" style="margin-top:4px">By saving your callsign you accept that the app stores your <b>callsign</b>, your name (if you add one) and <b>when you last opened the app</b> in its online database. Only the app admins (M0PTN and M7VPE) can see this.</div>
+  <div class="small" style="margin-top:4px">By saving your callsign you accept that the app stores your <b>callsign</b>, your name (if you add one) and <b>when you last opened the app</b> in its online database. Only the app admins can see this.</div>
   <div class="btns"><button class="btn" id="cmAccept">I accept</button><button class="btn alt" id="cmDecline">Cancel</button></div>
  </div>
 </div></div>
@@ -7342,12 +7342,12 @@ var _k5Flash394=k5Flash;k5Flash=function(port,img,model,U){try{var c=RDN.fl&&RDN
 function rdnSend06(t){if(!RDN.on)return false;var o=[0xC0,0x06];for(var i=0;i<t.length;i++){var c=t.charCodeAt(i)&255;if(c==0xC0)o.push(0xDB,0xDC);else if(c==0xDB)o.push(0xDB,0xDD);else o.push(c)}
  o.push(0xC0);RDN.wq.push(new Uint8Array(o));rdnWrite();return true}
 function rdnKV(s){var kv={};String(s||"").split(";").forEach(function(p){var i=p.indexOf("=");if(i>0)kv[p.slice(0,i)]=p.slice(i+1)});return kv}
-RDN.rcfg=loadJSON("rdn_rcfg",null);RDN.rcfgLive=false;RDN.rdef=null;
+RDN.rcfg=loadJSON("rdn_rcfg",null);RDN.rcfgLive=false;RDN.rdef=loadJSON("rdn_rdef",null);   /* v3.98: DEF kept on the device */
 var _rdnText394=rdnText;rdnText=function(s,sim){var r=_rdnText394.apply(this,arguments);s=String(s).replace(/[\r\n\0]+/g," ").trim();
  var m=/^(CFG|DEF|OK|ERR)(?:;(.*))?$/.exec(s);
  if(m){var kv=rdnKV(m[2]);
   if(m[1]=="CFG"){RDN.rcfg=kv;RDN.rcfgLive=true;store("rdn_rcfg",JSON.stringify(kv));setTimeout(rdnLocAuto,300)}
-  else if(m[1]=="DEF")RDN.rdef=kv;
+  else if(m[1]=="DEF"){RDN.rdef=kv;store("rdn_rdef",JSON.stringify(kv))}
   else rdnSetReply(m[1]=="OK",kv,m[2]||"");
   rdnSetDraw()}
  if(/^RDN\s+K5\b/i.test(s)){rdnOldCheck();setTimeout(function(){if(RDN.on&&!RDN.rcfgLive&&!RDN.old)rdnSend06("GET")},1500)}
@@ -7598,6 +7598,19 @@ var _rdnMapLines396=rdnMapLines;rdnMapLines=function(){var r=_rdnMapLines396.app
 var _lmDraw396=lmDraw;lmDraw=function(el,P){var r=_lmDraw396.apply(this,arguments);
  if(el&&el.id=="rdnMap"){var F=rdnFlSet();if(F&&F.length)[].forEach.call(el.querySelectorAll("span[title]"),function(s){if(F.indexOf(s.textContent)>=0){s.classList.add("rdnFlL");var d=s.previousElementSibling;if(d&&d.tagName=="SPAN")d.classList.add("rdnFlD")}})}
  return r};
+
+/* ==== v3.98 (Pete 7 Dec 16:49): Beacon list showed "Every 10 minutes" twice. The radio's DEF (its list of choices) is
+   only sent once at link start and can be lost (as with hello / CFG at 115200), so the app fell back to ON | OFF and added
+   the radio's current "10". Now: DEF is kept on the device; with no DEF, a radio reporting minutes (2.6+) gets the full
+   list; never two choices with the same meaning (ON from older firmware = 10 minutes). ==== */
+var RDN_BCN_STD=["OFF","10","15","30","60","120","180","360","720","1440"];
+rdnBcnOpts=function(cur){cur=cur==null?"":String(cur);var d=RDN.rdef&&RDN.rdef.bcn,m=/^list:(.*)$/.exec(d||""),L;
+ if(m)L=m[1].split("|").filter(Boolean);else if(/^\d+$/.test(cur))L=RDN_BCN_STD.slice();else L=["ON","OFF"];
+ if(cur=="ON"&&L.indexOf("10")>=0)L=L.filter(function(v){return v!="10"});   /* ON shown as "Every 10 minutes" */
+ if(cur&&L.indexOf(cur)<0)L.push(cur);
+ var seen={};L=L.filter(function(v){if(seen[v])return false;seen[v]=1;return true});
+ L.sort(function(a,b){var x=a=="OFF"?-1:a=="ON"?10:+a,y=b=="OFF"?-1:b=="ON"?10:+b;return x-y});
+ return L.map(function(v){return[v,rdnBcnLab(v)]})};
 
 </script>
 </body></html>
