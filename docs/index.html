@@ -7440,5 +7440,25 @@ function rdnLocAuto(){var c=RDN.rcfg;if(!RDN.on||!RDN.rcfgLive||!c||RDN.setQ||rd
  RDN.locT=Date.now();RDN.locQ=1;rdnSend06("SET;lat="+la+";lon="+lo)}
 setInterval(function(){try{rdnLocAuto()}catch(e){}},60000);
 
+/* ==== v3.95 (firmware chat 7 Dec 15:20, Pete 15:14 "Settings tab hung"): the app's 2 s Mini knock at 115200 made a
+   Quansheng on 2.0-2.4 start its link early, so its hello / CFG / DEF were lost and the app only asked (GET) after a
+   hello. Now: after a Quansheng USB link comes up, the app sends GET 1.5 s later (and again at 4 s) if no CFG has come,
+   hello or not; a CFG's fw= ("K5V1 2.5") gives the radio's version when no hello came. Minimum Quansheng firmware is
+   now 2.5 (the version with the link fix). ==== */
+RDN_K5_MIN="2.5";
+var _rdnUp395=rdnUp;rdnUp=function(){var r=_rdnUp395.apply(this,arguments);
+ if(RDN.link=="usb"&&!(RDN.radio&&RDN.radio.kind=="mini")){var at=Date.now();RDN.upT=at;
+  var ask=function(){if(RDN.upT!==at||!RDN.on||RDN.rcfgLive||(RDN.radio&&RDN.radio.kind=="mini"))return;rdnSend06("GET")};
+  setTimeout(ask,1500);setTimeout(ask,4000);
+  setTimeout(function(){if(RDN.upT!==at||!RDN.on||RDN.rcfgLive||(RDN.radio&&RDN.radio.kind=="mini"))return;   /* no settings answer: too old */
+   if(!RDN.radio)RDN.radio={kind:"k5",ver:"",nohello:1,t:Date.now()};rdnOldCheck()},6000)}
+ return r};
+var _rdnText395=rdnText;rdnText=function(s,sim){var r=_rdnText395.apply(this,arguments);var m=/^CFG;(.*)$/.exec(String(s).trim());
+ if(m){var fw=(rdnKV(m[1]).fw||""),v=/^K5V\d\s+(\d+\.\d+)/i.exec(fw);
+  if(v&&(!RDN.radio||RDN.radio.kind=="k5")&&(!RDN.radio||!RDN.radio.ver||RDN.radio.nohello)){RDN.radio={kind:"k5",ver:v[1],t:Date.now()};
+   if(RDN.on)rdnStat("● Connected to "+rdnRadioName()+rdnLinkTag())}
+  rdnOldCheck();if(!RDN.old){var p=$("rdnOldPop");if(p)p.remove()}rdnSetDraw()}
+ return r};
+
 </script>
 </body></html>
