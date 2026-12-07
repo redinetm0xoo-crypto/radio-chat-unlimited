@@ -7612,5 +7612,19 @@ rdnBcnOpts=function(cur){cur=cur==null?"":String(cur);var d=RDN.rdef&&RDN.rdef.b
  L.sort(function(a,b){var x=a=="OFF"?-1:a=="ON"?10:+a,y=b=="OFF"?-1:b=="ON"?10:+b;return x-y});
  return L.map(function(v){return[v,rdnBcnLab(v)]})};
 
+/* ==== v3.99 (Pete 7 Dec 17:20): firmware 2.7 admin list on admin radios. On every link to an admin radio whose CFG reports
+   adm= (2.7+), the app sends its own admin list (base callsigns, up to 8) with SET;adm=... when it differs, so a change
+   to the admins reaches the radios by itself. Once per link; not while a Save is running. ==== */
+function rdnAdmList(){var CL=/^(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{3,6}$/,seen={},o=[];
+ (typeof ADMIN_CALLS!="undefined"?ADMIN_CALLS:[]).forEach(function(c){c=String(c||"").trim().toUpperCase().split("-")[0];if(CL.test(c)&&!seen[c]){seen[c]=1;o.push(c)}});return o.slice(0,8)}
+function rdnAdmSync(){if(!RDN.on){RDN.admDone=false;RDN.admQ=0;return}
+ var c=RDN.rcfg;if(RDN.admDone||!RDN.rcfgLive||!c||c.admin!="1"||!("adm" in c)||RDN.setQ||RDN.locQ)return;
+ var want=rdnAdmList();if(!want.length){RDN.admDone=true;return}
+ var have=String(c.adm||"").toUpperCase().split(",").map(function(x){return x.trim()}).filter(Boolean);
+ RDN.admDone=true;if(want.slice().sort().join(",")==have.slice().sort().join(","))return;
+ RDN.admQ=1;rdnSend06("SET;adm="+want.join(","))}
+var _rdnSetReply399=rdnSetReply;rdnSetReply=function(ok,kv,raw){if(RDN.admQ&&!RDN.setQ){RDN.admQ=0;if(!ok)try{console.log("Redinet: radio refused the admin list: "+raw)}catch(e){}return}return _rdnSetReply399.apply(this,arguments)};
+setInterval(function(){try{rdnAdmSync()}catch(e){}},1500);
+
 </script>
 </body></html>
