@@ -8650,6 +8650,12 @@ var _rdnFlashAsk415=rdnFlashAsk;rdnFlashAsk=function(box){if(rdnFwUvs(rdnFlashFi
 var _rdnFlashStart415=rdnFlashStart;rdnFlashStart=function(box){if(rdnFwUvs(rdnFlashFile(box&&box.dataset.r)))return;return _rdnFlashStart415.apply(this,arguments)};
 var _k5Flash415=k5Flash;k5Flash=function(port,img,model,U){if(model=="V3")throw new Error("V3 / UV-K1 radios are flashed with UV Studio, not this app.");return _k5Flash415.apply(this,arguments)};
 if(RDN_FW&&RDN_FW.k5&&RDN_FW.k5.html)RDN_FW.k5.html=RDN_FW.k5.html.replace('<b>UV-K5 V3 and UV-K1:</b> no Redinet build yet.','<b>UV-K5 V3 and UV-K1:</b> repeater firmware only, downloaded here and flashed with UV Studio.').replace('<b>7.x = V3 / UV-K1</b> (not supported)','<b>7.x = V3 / UV-K1</b> (repeater only, flashed with UV Studio)');
+/* v4.16 (Pete 14:22): a linked REPEATER (hello "RDN K5 R1.x", CFG fw "K5V1 R1.2" / "K5V3 R1.2", role=RPT) is not old node
+   firmware - its R-versions are their own series, so never "Please update firmware" for it */
+function rdnIsRptFw(){var r=RDN.radio,c=RDN.rcfg||{};return!!((r&&/^R\d/i.test(String(r.ver||"")))||(RDN.rcfgLive&&(c.role=="RPT"||/^K5V\d\s+R\d/i.test(c.fw||""))))}
+var _rdnCfgVer416=rdnCfgVer;rdnCfgVer=function(){var c=RDN.rcfgLive&&RDN.rcfg,v=c&&/^K5V\d\s+(R\d+(?:\.\d+)*)/i.exec(c.fw||"");return v?v[1].toUpperCase():_rdnCfgVer416.apply(this,arguments)};
+var _rdnOldCheck416=rdnOldCheck;rdnOldCheck=function(){var r=_rdnOldCheck416.apply(this,arguments);
+ if(rdnIsRptFw()){RDN.old=false;RDN.oldShown=0;clearTimeout(RDN.oldT);var p=$("rdnOldPop");if(p)p.remove();try{rdnOldDraw()}catch(e){}}return r};
 
 </script>
 </body></html>
