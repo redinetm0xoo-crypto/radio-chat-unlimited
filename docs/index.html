@@ -8435,6 +8435,10 @@ setTimeout(function(){if(PN.st=="ok")admAfterPin()},3000);
    app's USB bridge (needs 3 in a row) and a single missing USB-list check (needs 2), and says WHY it dropped:
    "The USB cable was unplugged (reader dead / cable gone from the USB list ...)", plus failed writes. ==== */
 var _rdnLost409=rdnLost;rdnLost=function(t){if(RDN.link=="usb"&&IS_APP&&/unplugged|closed/.test(t||"")){var w=RDN.usbWhy||"no reason recorded";if(RDN.usbWf)w+="; "+RDN.usbWf+" failed writes (last "+RDN.usbWlast+")";t=t.replace(/\.$/,"")+" ("+w+")."}return _rdnLost409.call(this,t)};
+/* ==== v4.10 (Pete 8 Dec 11:01 "it said this radio is connected. Then it said this radio disconnected"): over USB in the
+   Android app the old Bluetooth poll (rdnPoll) still ran - every ~5 s it asked Bluetooth for its state, got "idle" and
+   dropped the link with "The radio disconnected." The Bluetooth poll now never runs while the link is USB. ==== */
+var _rdnPoll410=rdnPoll;rdnPoll=function(){if(RDN.link=="usb"){clearInterval(RDN.poll);RDN.poll=0;return}return _rdnPoll410.apply(this,arguments)};
 
 </script>
 </body></html>
