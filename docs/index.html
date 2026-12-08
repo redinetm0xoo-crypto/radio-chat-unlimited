@@ -8656,6 +8656,10 @@ function rdnIsRptFw(){var r=RDN.radio,c=RDN.rcfg||{};return!!((r&&/^R\d/i.test(S
 var _rdnCfgVer416=rdnCfgVer;rdnCfgVer=function(){var c=RDN.rcfgLive&&RDN.rcfg,v=c&&/^K5V\d\s+(R\d+(?:\.\d+)*)/i.exec(c.fw||"");return v?v[1].toUpperCase():_rdnCfgVer416.apply(this,arguments)};
 var _rdnOldCheck416=rdnOldCheck;rdnOldCheck=function(){var r=_rdnOldCheck416.apply(this,arguments);
  if(rdnIsRptFw()){RDN.old=false;RDN.oldShown=0;clearTimeout(RDN.oldT);var p=$("rdnOldPop");if(p)p.remove();try{rdnOldDraw()}catch(e){}}return r};
+/* v4.17 (Pete 15:04 "Will you be able to see 3 hops here as well?"): Path test > Hops gets "Up to 3 relays" (the most), default */
+(function(){var s=$("rdnPtHops");if(!s||[].some.call(s.options,function(o){return o.value=="WIDE1-1,WIDE2-2"}))return;
+ var o=document.createElement("option");o.value="WIDE1-1,WIDE2-2";o.textContent="Up to 3 relays (the most)";s.appendChild(o);
+ var hp=store("rdn_pthops");s.value=(hp!=null&&[].some.call(s.options,function(x){return x.value==hp}))?hp:"WIDE1-1,WIDE2-2"})();
 
 </script>
 </body></html>
