@@ -8713,6 +8713,8 @@ var _adRender418=adRender;adRender=function(){var r=_adRender418.apply(this,argu
 var _adLoad418=adLoad;adLoad=function(){var r=_adLoad418.apply(this,arguments);banLoad();return r};
 setTimeout(function(){banCheck();banLoad()},2500);setInterval(function(){banLoad()},30*60000);setInterval(banCheck,2000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-BAN.at>120000)banLoad()});
+/* v4.19 (Pete 17:04): the Banned callsigns box goes at the bottom, below Guests */
+(function(){var c=$("banCard"),a=$("adList");if(!c||!a)return;var h=a.parentNode;h.parentNode.insertBefore(c,h.nextSibling)})();
 
 </script>
 </body></html>
