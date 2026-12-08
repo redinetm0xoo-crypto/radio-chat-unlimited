@@ -8319,6 +8319,14 @@ var _rdnText406=rdnText;rdnText=function(s){var t=String(s||"").trim(),r=_rdnTex
 var _rdnRx406=rdnRx;rdnRx=function(u,sim){var O=RDN.old;if(!O||!O.seen||sim)return _rdnRx406.apply(this,arguments);
  var c=RDN.chat,snap={p:c.pubNew,a:c.admNew,n:{}};Object.keys(c.conv).forEach(function(k){snap.n[k]=c.conv[k].n||0});
  var r=_rdnRx406.apply(this,arguments);c.pubNew=snap.p;c.admNew=snap.a;Object.keys(c.conv).forEach(function(k){c.conv[k].n=snap.n[k]||0});try{rdnSave();rdnBadges();rdnChatDraw()}catch(e){}return r};
+/* ==== v4.06 (Pete 8 Dec 08:46): console view laid out wrong on first open (panels piled up until one was moved).
+   The layout was worked out while the page was still hidden (width 0). Now it is redrawn whenever the console area
+   gets its real size (ResizeObserver), and never drawn at width 0. ==== */
+var _rdnLayRender406=rdnLayRender;rdnLayRender=function(){var c=$("rdnCnsl");if(!c||!c.clientWidth)return;return _rdnLayRender406.apply(this,arguments)};
+(function(){var w0=-1,raf=0,watch=function(){var c=$("rdnCnsl");if(!c||c._ro406||!window.ResizeObserver)return;c._ro406=1;
+  new ResizeObserver(function(){var w=c.clientWidth;if(!w||w==w0)return;w0=w;cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){try{rdnLayRender()}catch(e){}})}).observe(c)};
+ watch();new MutationObserver(watch).observe(document.body,{childList:true,subtree:true});
+ document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest('#tabs button,[data-t="rdn"],#rdnConBtn'))setTimeout(function(){try{rdnLayRender()}catch(x){}},60)},true)})();
 
 </script>
 </body></html>
