@@ -8261,7 +8261,7 @@ rdnUsbOk=function(){return(WEB&&!!navigator.serial)||IS_APP};
 var RDN_USBVID={0x1A86:"ch34x",0x10C4:"cp",0x0403:"ftdi",0x067B:"pl2303"};
 function rdnAndPort(){var L=catAndroidList();if(!L.length)return Promise.reject(new Error("No USB cable found – plug the Quansheng's programming cable into the phone with a USB-OTG lead"));
  var want=store("rdn_usbdev"),d=L.filter(function(x){return x.name==want})[0]||L.filter(function(x){return RDN_USBVID[x.vid]})[0]||L[0];store("rdn_usbdev",d.name);
- var chip=RDN_USBVID[d.vid]||"cdc";if(chip=="pl2303")return Promise.reject(new Error("this cable (Prolific PL2303) isn't supported in the Android app yet – use a CH340 / CP2102 cable or the web app on a computer"));
+ var chip=RDN_USBVID[d.vid]||"cdc",hxn=chip=="pl2303"&&[0x23A3,0x23B3,0x23C3,0x23D3,0x23E3,0x23F3].indexOf(d.pid)>=0;
  var ifc=chip=="cdc"&&d.n>=2?1:0,Q=[],W=null,dead=false,iv=0,chk=0;
  var le=function(v,n){var u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=(v>>(8*i))&255;return u},ctl=function(t,q,v,i,u){return catX("ctl:"+t+","+q+","+v+","+i+","+(u?catB64(u):""))};
  var port={dev:d,chip:chip,
@@ -8270,6 +8270,9 @@ function rdnAndPort(){var L=catAndroidList();if(!L.length)return Promise.reject(
    if(chip=="ch34x"){var tb={2400:[0xd901,0x38],4800:[0x6402,0x1f],9600:[0xb202,0x13],19200:[0xd902,0x0d],38400:[0x6403,0x0a],115200:[0xcc03,0x08]}[b]||[0x6403,0x0a],two=new Uint8Array(2);
     ctl(0xC0,0x5F,0,0,two);ctl(0x40,0xA1,0,0);ctl(0x40,0x9A,0x1312,tb[0]);ctl(0x40,0x9A,0x0F2C,tb[1]);ctl(0xC0,0x95,0x2518,0,two);ctl(0x40,0x9A,0x2518,0xC3);ctl(0xC0,0x95,0x0706,0,two);
     ctl(0x40,0xA1,0x501F,0xD90A);ctl(0x40,0x9A,0x1312,tb[0]);ctl(0x40,0x9A,0x0F2C,tb[1]);ctl(0x40,0xA4,0xFF9F,0)}
+   else if(chip=="pl2303"){var one=new Uint8Array(1),vi=function(v){ctl(0xC0,1,v,0,one)},vo=function(v,i){ctl(0x40,1,v,i)};
+    if(hxn)ctl(0x40,0x80,0x07,0x03);else{vi(0x8484);vo(0x0404,0);vi(0x8484);vi(0x8383);vi(0x8484);vo(0x0404,1);vi(0x8484);vi(0x8383);vo(0,1);vo(1,0);vo(2,0x44);vo(8,0);vo(9,0);vo(0,0)}
+    var pu=new Uint8Array(7);pu.set(le(b,4),0);pu[6]=8;ctl(0x21,0x20,0,0,pu);ctl(0x21,0x22,3,0)}
    else if(chip=="cp"){ctl(0x41,0x00,1,ifc);ctl(0x41,0x1E,0,ifc,le(b,4));ctl(0x41,0x03,0x0800,ifc);ctl(0x41,0x07,0x0303,ifc)}
    else if(chip=="ftdi"){ctl(0x40,0,0,0);var d8=Math.round(24000000/b),dv=d8>>3,fr=[0,3,2,4,1,5,6,7][d8&7],enc=dv|(fr<<14);if(dv==1&&fr==0)enc=0;ctl(0x40,3,enc&0xFFFF,(enc>>16)&0xFFFF);ctl(0x40,4,0x0008,0);ctl(0x40,1,0x0303,0)}
    else{var lc=le(b,4),u=new Uint8Array(7);u.set(lc,0);u[6]=8;ctl(0x21,0x20,0,0,u);ctl(0x21,0x22,3,0)}
