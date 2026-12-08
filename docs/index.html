@@ -8486,6 +8486,32 @@ var _rdnLayShow412=rdnLayShow;rdnLayShow=function(){if(RDN.lay&&RDN.lay.some(fun
 /* close it with Escape, or when leaving console view */
 document.addEventListener("keydown",function(e){if(e.key=="Escape"&&RDN.setDrop&&$("rdnCnsl")){RDN.setDrop=false;rdnSetDropDraw()}});
 var _rdnConApply412=rdnConApply;rdnConApply=function(){var r=_rdnConApply412.apply(this,arguments);if(!$("rdnCnsl")){RDN.setDrop=false;var d=rdnConCard("set");if(d)d.classList.remove("rdnSetDrop")}return r};
+/* ==== v4.13 (Pete 8 Dec 11:50 "Shouldn't this allow up to 3 relays?"): Path gets WIDE1-1,WIDE2-2 (three relays - the most
+   Redinet allows, and what the radio itself uses for its own messages). The app's default stays two relays. ==== */
+(function(){var ps=$("rdnPath");if(!ps||ps.querySelector('option[value="WIDE1-1,WIDE2-2"]'))return;var two=ps.querySelector('option[value="WIDE1-1,WIDE2-1"]');
+ var o=document.createElement("option");o.value="WIDE1-1,WIDE2-2";o.textContent="WIDE1-1,WIDE2-2 (three relays – the most)";
+ if(two)two.insertAdjacentElement("afterend",o);else ps.appendChild(o);if(store("rdn_path")=="WIDE1-1,WIDE2-2")ps.value="WIDE1-1,WIDE2-2";
+ var c=$("rdnPathC");if(c)c.hidden=ps.value!="c"})();
+/* ==== v4.13 (Pete 8 Dec 12:02 "make it 3 as default"): three relays is the default path for anyone who hasn't chosen one. ==== */
+(function(){var ps=$("rdnPath");if(ps&&!store("rdn_path")){ps.value="WIDE1-1,WIDE2-2";var c=$("rdnPathC");if(c)c.hidden=true}})();
+/* ==== v4.13 (Pete 8 Dec 12:02: on linking, the app didn't get the radio's version and asked to update; reconnecting fixed it -
+   "need to make this more resilient"). Before, the app asked the radio for its settings (GET) only at 1.5 s and 4 s and
+   called the firmware too old at 6 s if no answer came - a lost or slow first answer (or a half-received hello) was enough.
+   Now: GET is repeated every 2.5 s until the settings arrive (then every 10 s while still unknown); "please update" is only
+   shown after 15 s with no settings answer; the version in the settings answer (CFG fw=) always wins over the hello;
+   and a later answer clears the warning by itself. ==== */
+var RDN_OLD_WAIT=15000;
+function rdnCfgVer(){var c=RDN.rcfgLive&&RDN.rcfg,v=c&&/^K5V\d\s+(\d+(?:\.\d+)*)/i.exec(c.fw||"");return v?v[1]:null}
+var _rdnOldCheck413=rdnOldCheck;rdnOldCheck=function(){
+ var cv=rdnCfgVer();if(cv&&(!RDN.radio||RDN.radio.kind=="k5")){if(!RDN.radio||RDN.radio.ver!==cv||RDN.radio.nohello){RDN.radio={kind:"k5",ver:cv,t:Date.now()};if(RDN.on)rdnStat("● Connected to "+rdnRadioName()+rdnLinkTag())}}
+ if(RDN.on&&!RDN.rcfgLive&&RDN.upT&&Date.now()-RDN.upT<RDN_OLD_WAIT){RDN.old=false;rdnOldDraw();clearTimeout(RDN.oldT);RDN.oldT=setTimeout(function(){rdnOldCheck()},RDN_OLD_WAIT-(Date.now()-RDN.upT)+50);return}
+ var r=_rdnOldCheck413.apply(this,arguments);if(!RDN.old){var p=$("rdnOldPop");if(p)p.remove();RDN.oldShown=0}return r};
+var _rdnUp413=rdnUp;rdnUp=function(){RDN.rcfgLive=false;RDN.usbWf=0;var r=_rdnUp413.apply(this,arguments);if(!RDN.upT)RDN.upT=Date.now();
+ if(RDN.link=="usb"&&!(RDN.radio&&RDN.radio.kind=="mini")){var t0=Date.now();clearInterval(RDN.getT);
+  RDN.getT=setInterval(function(){if(!RDN.on||RDN.link!="usb"||(RDN.radio&&RDN.radio.kind=="mini")){clearInterval(RDN.getT);return}if(RDN.rcfgLive){clearInterval(RDN.getT);return}
+   var el=Date.now()-t0;if(el<30000||Math.floor(el/2500)%4==0)rdnSend06("GET")},2500)}
+ return r};
+var _rdnLost413=rdnLost;rdnLost=function(){clearInterval(RDN.getT);clearTimeout(RDN.oldT);return _rdnLost413.apply(this,arguments)};
 
 </script>
 </body></html>
