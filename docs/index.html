@@ -8286,7 +8286,11 @@ function rdnAndPort(){var L=catAndroidList();if(!L.length)return Promise.reject(
    return Promise.resolve()},
   readable:{getReader:function(){return{read:function(){return new Promise(function(res,rej){if(dead)return rej(new Error("The USB cable was unplugged"));W={res:res,rej:rej}})},
    cancel:function(){var w=W;W=null;if(w)w.res({value:undefined,done:true});return Promise.resolve()},releaseLock:function(){}}}},
-  writable:{getWriter:function(){return{write:function(u8){if(dead)return Promise.reject(new Error("unplugged"));var r=catX("w:"+catB64(u8));if(+r>=0)return Promise.resolve();RDN.usbWf=(RDN.usbWf||0)+1;RDN.usbWlast=r;return Promise.reject(new Error("write "+r))},releaseLock:function(){}}}},
+  writable:{getWriter:function(){return{write:function(u8){if(dead)return Promise.reject(new Error("unplugged"));
+    /* v4.11: 64-byte pieces (the cable's packet size), a failed piece is retried after clearing a stalled OUT endpoint */
+    for(var o=0;o<u8.length;o+=64){var pc=u8.subarray(o,Math.min(o+64,u8.length)),r=catX("w:"+catB64(pc));
+     if(!(+r>=0)){ctl(0x02,0x01,0,0x02);r=catX("w:"+catB64(pc));if(!(+r>=0)){RDN.usbWf=(RDN.usbWf||0)+1;RDN.usbWlast=r+" at byte "+o+" of "+u8.length;return Promise.reject(new Error("write "+r))}}}
+    return Promise.resolve()},releaseLock:function(){}}}},
   close:function(){dead=true;clearInterval(iv);catX("close");return Promise.resolve()}};
  return Promise.resolve(port)}
 /* one USB button, Quansheng only (38400 baud) - web (Web Serial) and Android (USB bridge) */
@@ -8439,6 +8443,11 @@ var _rdnLost409=rdnLost;rdnLost=function(t){if(RDN.link=="usb"&&IS_APP&&/unplugg
    Android app the old Bluetooth poll (rdnPoll) still ran - every ~5 s it asked Bluetooth for its state, got "idle" and
    dropped the link with "The radio disconnected." The Bluetooth poll now never runs while the link is USB. ==== */
 var _rdnPoll410=rdnPoll;rdnPoll=function(){if(RDN.link=="usb"){clearInterval(RDN.poll);RDN.poll=0;return}return _rdnPoll410.apply(this,arguments)};
+/* ==== v4.11 (Pete 8 Dec 11:19: Prolific cable on Android stayed linked and sent a message, but Save to radio gave
+   "Couldn't send a packet to the radio" / "The radio didn't answer"). The settings packet is the biggest one the app
+   sends; the Android USB link now writes in 64-byte pieces, retries a failed piece once after clearing a stalled
+   endpoint, and the message says what the cable answered. ==== */
+var _rdnStat411=rdnStat;rdnStat=function(t){if(t=="Couldn't send a packet to the radio."&&RDN.link=="usb"&&RDN.usbWlast)t="Couldn't send a packet to the radio (cable answered "+RDN.usbWlast+").";return _rdnStat411.call(this,t)};
 
 </script>
 </body></html>
