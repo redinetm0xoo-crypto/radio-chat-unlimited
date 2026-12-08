@@ -7947,7 +7947,7 @@ var _rdnSetDraw404=rdnSetDraw;rdnSetDraw=function(){var r=_rdnSetDraw404.apply(t
   var c=RDN.rcfg||{};if(!("lloc" in c))return r;var d=document.querySelector('[data-rdn="set"]');if(!d||$("rdnLocLL"))return r;
   var h4=[].filter.call(d.querySelectorAll("h4"),function(h){return/Location in beacons/.test(h.textContent)})[0],sv=$("rdnSetSave");if(!h4||!sv)return r;
   var stop=sv.closest(".btns"),locSel=d.querySelector('select[data-rdset="loc"]'),n=h4.nextElementSibling;
-  while(n&&n!==stop){var nx=n.nextElementSibling;if(locSel&&n.contains(locSel)){locSel.hidden=true;h4.parentNode.insertBefore(locSel,stop)}n.remove();n=nx}
+  while(n&&n!==stop){var nx=n.nextElementSibling;if(n===locSel){n=nx;continue}/* v4.20: keep the moved "loc" select - it used to be removed too, so "When not linked" was never saved */if(locSel&&n.contains(locSel)){locSel.hidden=true;h4.parentNode.insertBefore(locSel,stop)}n.remove();n=nx}
   var ll=RDN.locLL||rdnLLSrc(),nl=RDN.locNL||rdnNLSrc(),lp=typeof lastPos!="undefined"&&lastPos?lastPos:null,opt=function(v,t,cur){return'<option value="'+v+'"'+(v==cur?" selected":"")+'>'+t+'</option>'};
   var typed=c.lat||c.llat?[c.lat||c.llat,c.lon||c.llon]:["",""];if(ll=="hand"&&c.llat)typed=[c.llat,c.llon];
   var html='<div style="display:flex;gap:8px">'+
@@ -8715,6 +8715,11 @@ setTimeout(function(){banCheck();banLoad()},2500);setInterval(function(){banLoad
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-BAN.at>120000)banLoad()});
 /* v4.19 (Pete 17:04): the Banned callsigns box goes at the bottom, below Guests */
 (function(){var c=$("banCard"),a=$("adList");if(!c||!a)return;var h=a.parentNode;h.parentNode.insertBefore(c,h.nextSibling)})();
+/* v4.20 (Pete 18:38): offline, use the Views (pages each level can see) saved on this device from the last time online,
+   instead of hiding Redinet Mesh for members / guests until the database answers */
+if(store("lv_views"))LV.fresh=1;
+/* v4.20: the radio's beacon time is a setting now - the location note no longer says "10-minute" */
+var _rdnSetDraw420=rdnSetDraw;rdnSetDraw=function(){var r=_rdnSetDraw420.apply(this,arguments);try{var d=document.querySelector('[data-rdn="set"]');if(d)[].forEach.call(d.querySelectorAll(".mut,.small,div"),function(x){if(x.childElementCount==0&&/10-minute beacon/.test(x.textContent))x.textContent=x.textContent.replace("its 10-minute beacon","its beacons (see Beacon above)")})}catch(e){}return r};
 
 </script>
 </body></html>
