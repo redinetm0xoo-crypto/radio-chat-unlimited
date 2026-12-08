@@ -8278,14 +8278,15 @@ function rdnAndPort(){var L=catAndroidList();if(!L.length)return Promise.reject(
    else if(chip=="ftdi"){ctl(0x40,0,0,0);var d8=Math.round(24000000/b),dv=d8>>3,fr=[0,3,2,4,1,5,6,7][d8&7],enc=dv|(fr<<14);if(dv==1&&fr==0)enc=0;ctl(0x40,3,enc&0xFFFF,(enc>>16)&0xFFFF);ctl(0x40,4,0x0008,0);ctl(0x40,1,0x0303,0)}
    else{var lc=le(b,4),u=new Uint8Array(7);u.set(lc,0);u[6]=8;ctl(0x21,0x20,0,0,u);ctl(0x21,0x22,3,0)}
    if(catX("start")!="ok"){catX("close");return Promise.reject(new Error("this version of the Android app can't read the cable – update the app"))}
-   iv=setInterval(function(){if(dead)return;var s=catX("q");if(s=="noconn"||s=="err"||s=="dead"){dead=true}else if(s){s.split(",").forEach(function(c){if(!c)return;var x=catUnB64(c);
+   var bad=0,miss=0;RDN.usbWhy="";RDN.usbWf=0;
+   iv=setInterval(function(){if(dead)return;var s=catX("q");if(s=="noconn"||s=="err"||s=="dead"||s=="unknown"){if(++bad>=3||s=="dead"){dead=true;RDN.usbWhy="reader "+s}}else if(s){bad=0;s.split(",").forEach(function(c){if(!c)return;var x=catUnB64(c);
       if(chip=="ftdi"){var o2=[];for(var i=0;i<x.length;i+=64)for(var j=i+2;j<Math.min(i+64,x.length);j++)o2.push(x[j]);x=new Uint8Array(o2)}if(x.length)Q.push(x)})}
-     if(++chk%60==0&&!catAndroidList().some(function(x){return x.name==d.name}))dead=true;
+     if(++chk%60==0){var LL=catAndroidList();if(!LL.some(function(x){return x.name==d.name})){if(++miss>=2){dead=true;RDN.usbWhy="cable gone from the USB list ("+(LL.map(function(x){return x.vid.toString(16)+":"+x.pid.toString(16)+" "+x.name}).join(", ")||"empty")+")"}}else miss=0}
      if(W&&(Q.length||dead)){var w=W;W=null;if(Q.length){var t=0;Q.forEach(function(a){t+=a.length});var all=new Uint8Array(t),p=0;Q.forEach(function(a){all.set(a,p);p+=a.length});Q=[];w.res({value:all,done:false})}else w.rej(new Error("The USB cable was unplugged"))}},40);
    return Promise.resolve()},
   readable:{getReader:function(){return{read:function(){return new Promise(function(res,rej){if(dead)return rej(new Error("The USB cable was unplugged"));W={res:res,rej:rej}})},
    cancel:function(){var w=W;W=null;if(w)w.res({value:undefined,done:true});return Promise.resolve()},releaseLock:function(){}}}},
-  writable:{getWriter:function(){return{write:function(u8){if(dead)return Promise.reject(new Error("unplugged"));var r=catX("w:"+catB64(u8));return+r>=0?Promise.resolve():Promise.reject(new Error("write "+r))},releaseLock:function(){}}}},
+  writable:{getWriter:function(){return{write:function(u8){if(dead)return Promise.reject(new Error("unplugged"));var r=catX("w:"+catB64(u8));if(+r>=0)return Promise.resolve();RDN.usbWf=(RDN.usbWf||0)+1;RDN.usbWlast=r;return Promise.reject(new Error("write "+r))},releaseLock:function(){}}}},
   close:function(){dead=true;clearInterval(iv);catX("close");return Promise.resolve()}};
  return Promise.resolve(port)}
 /* one USB button, Quansheng only (38400 baud) - web (Web Serial) and Android (USB bridge) */
@@ -8415,6 +8416,25 @@ function admAfterPin(){var n=0,t=setInterval(function(){n++;if(FB.admin||!admCal
   if(n>=4){clearInterval(t);if(!ADM_ASKED){ADM_ASKED=1;admAsk()}}},1000)}
 var _pinAfterOk408=pinAfterOk;pinAfterOk=function(){var r=_pinAfterOk408.apply(this,arguments);ADM_ASKED=0;admAfterPin();return r};
 setTimeout(function(){if(PN.st=="ok")admAfterPin()},3000);
+/* ==== v4.09 (Pete 8 Dec 10:44 "I want every map within the app to be available offline"): the built-in UK map goes
+   under every other tile map too - My location (QTH), APRS, Stations heard, Line of sight, the Settings location
+   picker and the Redinet radio location picker. Works out each map's view from its own tiles (zoom, position), so any
+   map that draws OpenStreetMap tiles gets it. ==== */
+(function(){var Q=[],raf=0;
+ function boxOf(im){var p=im.parentNode;if(!p)return null;if(p.classList&&(p.classList.contains("losTiles")||p.classList.contains("lpT")))p=p.parentNode;return p}
+ function paint(box){try{if(!box||!box.isConnected||box._lm||box.id=="rnMapBox")return;var im=box.querySelector('img[src*="tile.openstreetmap.org/"]');if(!im)return;
+  var m=/tile\.openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)\.png/.exec(im.getAttribute("src")||"");if(!m)return;var z=+m[1],tx=+m[2],ty=+m[3];
+  var l=parseFloat(im.style.left)||0,t=parseFloat(im.style.top)||0,W=box.offsetWidth||box.clientWidth,H=box.offsetHeight||box.clientHeight;if(!W||!H)return;
+  ukmPaint(box,z,tx*256-l,ty*256-t,W,H)}catch(e){}}
+ function flush(){raf=0;var L=Q;Q=[];L.forEach(paint)}
+ new MutationObserver(function(ms){ms.forEach(function(m){[].forEach.call(m.addedNodes,function(n){if(n.nodeType!=1)return;
+   var im=n.tagName=="IMG"?n:(n.querySelector&&n.querySelector('img[src*="tile.openstreetmap.org/"]'));if(!im||!/tile\.openstreetmap\.org/.test(im.getAttribute("src")||""))return;
+   var b=boxOf(im);if(b&&Q.indexOf(b)<0)Q.push(b)})});if(Q.length&&!raf)raf=requestAnimationFrame(flush)}).observe(document.body,{childList:true,subtree:true})})();
+/* ==== v4.09 (Pete 8 Dec 10:52-10:54: Prolific cable on Android linked, read the settings, sent a message, then dropped -
+   again after reconnecting, also when not transmitting). The Android USB link now ignores a single bad answer from the
+   app's USB bridge (needs 3 in a row) and a single missing USB-list check (needs 2), and says WHY it dropped:
+   "The USB cable was unplugged (reader dead / cable gone from the USB list ...)", plus failed writes. ==== */
+var _rdnLost409=rdnLost;rdnLost=function(t){if(RDN.link=="usb"&&IS_APP&&/unplugged|closed/.test(t||"")){var w=RDN.usbWhy||"no reason recorded";if(RDN.usbWf)w+="; "+RDN.usbWf+" failed writes (last "+RDN.usbWlast+")";t=t.replace(/\.$/,"")+" ("+w+")."}return _rdnLost409.call(this,t)};
 
 </script>
 </body></html>
