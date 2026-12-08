@@ -8448,6 +8448,44 @@ var _rdnPoll410=rdnPoll;rdnPoll=function(){if(RDN.link=="usb"){clearInterval(RDN
    sends; the Android USB link now writes in 64-byte pieces, retries a failed piece once after clearing a stalled
    endpoint, and the message says what the cable answered. ==== */
 var _rdnStat411=rdnStat;rdnStat=function(t){if(t=="Couldn't send a packet to the radio."&&RDN.link=="usb"&&RDN.usbWlast)t="Couldn't send a packet to the radio (cable answered "+RDN.usbWlast+").";return _rdnStat411.call(this,t)};
+/* ==== v4.12 (Pete 8 Dec 11:32-11:33): a small box in the Redinet Mesh header while linked: Listening (grey),
+   Transmitting (red) for a moment when the app hands the radio a packet to send, Receiving (green) for a moment when
+   anything comes back from the radio. "It doesn't have to be perfect to what the radio is doing." ==== */
+var RST={s:"idle",until:0};(function(){var st=document.createElement("style");st.textContent="#rdnRadSt#rdnRadSt#rdnRadSt#rdnRadSt:not([hidden]){display:inline-block!important}";document.head.appendChild(st)})();
+function rdnStBox(){var st=$("rdnStat");if(!st)return null;var b=$("rdnRadSt");if(!b){b=document.createElement("span");b.id="rdnRadSt";
+  b.style.cssText="position:absolute;top:10px;right:14px;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:800;color:#fff;white-space:nowrap;z-index:2";
+  var card=st.closest(".card")||st.parentNode;if(getComputedStyle(card).position=="static")card.style.position="relative";card.appendChild(b)}return b}
+function rdnStDraw(){var b=rdnStBox();if(!b)return;if(!RDN.on){b.hidden=true;b.style.setProperty("display","none","important");return}b.hidden=false;b.style.setProperty("display","inline-block","important");
+ if(RST.s!="idle"&&Date.now()>RST.until)RST.s="idle";
+ var L={idle:["Listening","#64748b"],rx:["Receiving","#16a34a"],tx:["Transmitting","#dc2626"]}[RST.s];if(b.textContent!=L[0]){b.textContent=L[0];b.style.background=L[1]}}
+function rdnStSet(s,ms){if(!RDN.on)return;if(s=="rx"&&RST.s=="tx"&&Date.now()<RST.until)return;RST.s=s;RST.until=Date.now()+ms;rdnStDraw()}
+setInterval(function(){var b=$("rdnRadSt");if(RDN.on||(b&&!b.hidden))rdnStDraw()},200);
+/* something came back from the radio: a heard packet or any message from it */
+var _rdnRx412=rdnRx;rdnRx=function(u,sim){if(!sim)rdnStSet("rx",1200);return _rdnRx412.apply(this,arguments)};
+var _rdnText412=rdnText;rdnText=function(s,sim){if(!sim)rdnStSet("rx",1200);return _rdnText412.apply(this,arguments)};
+/* a packet handed to the radio to send (KISS data frame) */
+var _rdnWrite412=rdnWrite;rdnWrite=function(){var k=RDN.wq[0];if(k&&!RDN.wbusy&&!k._st&&k.length>3&&(k[1]&15)==0){k._st=1;rdnStSet("tx",Math.max(1200,400+Math.round(k.length*8/1200*1000)))}return _rdnWrite412.apply(this,arguments)};
+var _rdnUp412=rdnUp;rdnUp=function(){RST.s="idle";var r=_rdnUp412.apply(this,arguments);rdnStDraw();return r};
+var _rdnLost412=rdnLost;rdnLost=function(){var r=_rdnLost412.apply(this,arguments);rdnStDraw();return r};
+/* ==== v4.12 (Pete 8 Dec 11:35): console view - the Settings tab drops down over the right-hand third of the console
+   instead of taking a panel in the layout. Settings (or its ✕) again closes it. Other views unchanged. ==== */
+(function(){var st=document.createElement("style");st.textContent=
+ '#rdnCnsl>[data-rdn].rdnSetDrop{left:auto!important;right:0!important;top:0!important;width:calc(33.4% - 4px)!important;height:auto!important;max-height:100%!important;z-index:7!important;'+
+ 'box-shadow:-6px 10px 30px rgba(0,0,0,.55);border:1px solid var(--acc,#f5a524)!important;animation:rdnDropIn .16s ease-out}'+
+ '#rdnCnsl>[data-rdn].rdnSetDrop>.rdnRS,#rdnCnsl>[data-rdn].rdnSetDrop>.rdnPH .grip{display:none!important}'+
+ '#rdnCnsl>[data-rdn].rdnSetDrop>.rdnPH{cursor:default}'+
+ '@keyframes rdnDropIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}';document.head.appendChild(st)})();
+RDN.setDrop=false;
+function rdnSetDropDraw(){var c=$("rdnCnsl"),d=rdnConCard("set");if(!d)return;var on=!!c&&RDN.setDrop;
+ if(c){d.classList.toggle("rdnSetDrop",on);d.hidden=!on;if(on)try{rdnSetDraw()}catch(e){}}else d.classList.remove("rdnSetDrop");
+ var b=$("rdnSeg")&&$("rdnSeg").querySelector('[data-v="set"]');if(b&&c)b.className=on?"on":""}
+var _rdnLayToggle412=rdnLayToggle;rdnLayToggle=function(s,want){if(s!="set")return _rdnLayToggle412.apply(this,arguments);
+ RDN.setDrop=want==null?!RDN.setDrop:!!want;rdnSetDropDraw()};
+var _rdnLayShow412=rdnLayShow;rdnLayShow=function(){if(RDN.lay&&RDN.lay.some(function(x){return x.p=="set"})){var gone=RDN.lay.filter(function(x){return x.p=="set"})[0];RDN.lay=RDN.lay.filter(function(x){return x.p!="set"});rdnLayGive(gone);rdnLaySave()}
+ var r=_rdnLayShow412.apply(this,arguments);rdnSetDropDraw();return r};
+/* close it with Escape, or when leaving console view */
+document.addEventListener("keydown",function(e){if(e.key=="Escape"&&RDN.setDrop&&$("rdnCnsl")){RDN.setDrop=false;rdnSetDropDraw()}});
+var _rdnConApply412=rdnConApply;rdnConApply=function(){var r=_rdnConApply412.apply(this,arguments);if(!$("rdnCnsl")){RDN.setDrop=false;var d=rdnConCard("set");if(d)d.classList.remove("rdnSetDrop")}return r};
 
 </script>
 </body></html>
