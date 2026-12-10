@@ -9613,12 +9613,21 @@ if(RDN_POP){(function(){
   try{rdnStDraw()}catch(e){}try{rdnCtrDraw()}catch(e){}
   /* v4.26 (Pete 10 Dec 10:33 "very glitchy"): redraw only when something in the main window changed - redrawing the
      map every 0.8 s rebuilt every map tile and pin each time, so the popped-out map flickered */
-  var sig=sync.sig(o);if(sig===sync.last)return;sync.last=sig;
-  try{rdnDraw()}catch(e){}try{if(RDN_POP=="console"||RDN_POP=="chat")rdnChatDraw()}catch(e){}};
+  /* v4.30 (Pete 10 Dec 22:21 "chat screen on pop out is glitching badly"): the radio's STAT every 5 s and every packet
+     heard changed the signature, and each change rebuilt the whole chat thread twice (rdnDraw + rdnChatDraw), so it flashed
+     and jumped. Now the chat is rebuilt only when something in the chat changed (new message, status, ack, ping line), once; the rest of the console redraws without touching the chat. */
+  var hasChat=RDN_POP=="console"||RDN_POP=="chat",cs=hasChat?sync.csig(o):"",sig=RDN_POP=="chat"?"":sync.sig(o),chatCh=hasChat&&cs!==sync.clast,restCh=RDN_POP!="chat"&&sig!==sync.last;
+  if(!chatCh&&!restCh)return;sync.clast=cs;sync.last=sig;
+  if(restCh){var cd=rdnChatDraw;if(!chatCh)rdnChatDraw=function(){};try{rdnDraw()}catch(e){}finally{rdnChatDraw=cd}}
+  if(chatCh){try{rdnChatDraw();rdnBadges()}catch(e){}}};
+ sync.csig=function(o){var R=o.RDN,C=R.chat||{},cv=C.conv||{},z=function(L){return(L||[]).slice(-6).map(function(m){return[m.t,m.st,m.s1,m.s2,m.heardBack,m.acks&&Object.keys(m.acks).length,m.dlv,m.tries,m.seen].join(",")}).join(";")};
+  var q=[(C.pub||[]).length,z(C.pub),(C.adm||[]).length,z(C.adm),C.pubNew,C.admNew,R.on?1:0,R.pingIn&&R.pingIn.t,R.ping&&R.ping.st,R.ping&&R.ping.tries,R.syncNote||""];
+  for(var c in cv)q.push(c,(cv[c].msgs||[]).length,cv[c].n||0,z(cv[c].msgs));return q.join("|")};
+ sync.clast="";
  sync.sig=function(o){var R=o.RDN,L=R.log||[],S=R.stations||{},n=0,mt=0;for(var k in S){n++;if(S[k].t>mt)mt=S[k].t;if(S[k].locT>mt)mt=S[k].locT}
   var C=R.chat||{},cv=C.conv||{},cm=0;for(var c in cv)cm+=(cv[c].msgs||[]).length+(cv[c].n||0);
   var P=R.ping||{},G=R.gping||{};
-  return[L.length,L[0]&&L[0].t,n,mt,(C.pub||[]).length,(C.adm||[]).length,cm,C.pubNew,R.on?1:0,R.stat&&R.stat.at,P.st,P.tries,G.t,G.who&&Object.keys(G.who).length,R.pingIn&&R.pingIn.t,Object.keys(R.bcn||{}).length,R.lt&&R.lt.R&&R.lt.R.length,(R.meter||[]).length&&R.meter[0].t].join("|")};
+  return[L.length,L[0]&&L[0].t,n,mt,(C.pub||[]).length,(C.adm||[]).length,cm,C.pubNew,R.on?1:0,RDN_POP=='send'||RDN_POP=='console'?R.stat&&R.stat.at:0,P.st,P.tries,G.t,G.who&&Object.keys(G.who).length,R.pingIn&&R.pingIn.t,Object.keys(R.bcn||{}).length,R.lt&&R.lt.R&&R.lt.R.length,(R.meter||[]).length&&R.meter[0].t].join("|")};
  sync.last="";
  setInterval(sync,800);
  window.addEventListener("beforeunload",function(){var G=loadJSON("rdn_popgeo",{});G[RDN_POP]={w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY};store("rdn_popgeo",JSON.stringify(G))});
@@ -9626,8 +9635,10 @@ if(RDN_POP){(function(){
   try{showTab("rdn")}catch(e){}
   if(RDN_POP=="console"){rdnConOn=function(){return true};try{rdnConApply(true);rdnLayRender()}catch(e){}}
   else{document.body.classList.add("popOne");rdnConOn=function(){return false};try{rdnConApply(false)}catch(e){}try{rdnSegSet(RDN_POP)}catch(e){}
-   var fit=function(){var d=document.querySelector('[data-rdn="'+RDN_POP+'"]');if(!d)return;var mh=(window.innerHeight-24)+"px";if(d.style.minHeight!==mh)d.style.minHeight=mh;var th=$("rdnThread");if(RDN_POP=="chat"&&th){var r=th.getBoundingClientRect();th.style.setProperty("max-height",Math.max(200,window.innerHeight-r.top-120)+"px","important")}
-    var mp=$("rdnMap");if(RDN_POP=="map"&&mp){var r2=mp.getBoundingClientRect(),hh=Math.max(300,Math.round(window.innerHeight-r2.top-24))+"px";if(mp.style.height!==hh){mp.style.height=hh;try{rdnDraw()}catch(e){}}}};fit();window.addEventListener("resize",fit);setInterval(fit,2000)}
+   var fit=function(){var d=document.querySelector('[data-rdn="'+RDN_POP+'"]');if(!d)return;var mh=(window.innerHeight-24)+"px";if(RDN_POP=="map")mh="";if(d.style.minHeight!==mh)d.style.minHeight=mh;var th=$("rdnThread");if(RDN_POP=="chat"&&th){var r=th.getBoundingClientRect();th.style.setProperty("max-height",Math.max(200,window.innerHeight-r.top-120)+"px","important")}
+    var mp=$("rdnMap");if(RDN_POP=="map"&&mp){/* v4.30 (Pete 22:42): leave room for the key and the link details under the map - no scrolling */
+     var below=0,n=mp.nextElementSibling;while(n){if(n.offsetParent!==null||n.getClientRects().length){var cs=getComputedStyle(n);below+=n.offsetHeight+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0)}n=n.nextElementSibling}
+     var r2=mp.getBoundingClientRect(),hh=Math.max(220,Math.round(window.innerHeight-r2.top-below-30))+"px";if(mp.style.height!==hh){mp.style.height=hh;try{rdnDraw()}catch(e){}}}};fit();window.addEventListener("resize",fit);setInterval(fit,700);document.addEventListener("click",function(){setTimeout(fit,50)},true)}
   if(RDN_POP=="set"){var s=document.querySelector('[data-rdn="set"]');if(s)s.insertAdjacentHTML("afterbegin",'<div class="mut small" style="margin-bottom:8px">Settings are read from the radio in the main window – change them there.</div>')}
   sync()},400)})()}
 /* ==== v4.25 (Pete 10 Dec 10:09 "Yes, I wanted to add it in" / "GB3XO needs to be with the repeaters"): the Stations /
@@ -9793,7 +9804,8 @@ var _rdnAck428=rdnAck;rdnAck=function(to,as,id){var key=String(to||"").toUpperCa
  if(d<=0)return go();setTimeout(go,d)};
 var _rdnPubSt428=rdnPubSt;rdnPubSt=function(m){if(m&&m.heardBack&&!m.s2)return"Sent · relayed (heard back) – no 2nd copy needed";return _rdnPubSt428.apply(this,arguments)};
 /* --- 1/2/10. Settings: beacon help, "won't beacon" notes --- */
-function rdnNoLocNote(id,show,after){var n=$(id);if(!show){if(n)n.remove();return}if(!after)return;if(!n){n=document.createElement("div");n.id=id;n.className="small rdnNoLoc";n.style.cssText="color:#f59e0b;margin:2px 0 4px";n.textContent="⚠️ "+RDN_NOLOC+".";}
+function rdnNoLocNote(id,show,after,inside){var n=$(id);if(!show){if(n)n.remove();return}if(!after)return;if(!n){n=document.createElement("div");n.id=id;n.className="small rdnNoLoc";n.style.cssText="color:#f59e0b;margin:4px 0;display:block";n.textContent="⚠️ "+RDN_NOLOC+".";}
+ if(inside){if(n.parentNode!==after||after.lastChild!==n)after.appendChild(n);return}
  if(after.nextSibling!==n)after.parentNode.insertBefore(n,after.nextSibling)}
 function rdnNoLocDraw(){var d=document.querySelector('[data-rdn="set"]');if(!d)return;var c=RDN.rcfg||{},on=rdnFwNum()>=3.07&&c.role!="RPT"&&!/\bR\d/.test(String(c.fw||""));
  var bs=d.querySelector('select[data-rdset="bcn"]');if(bs&&on){var lab=bs.closest("label"),hm=lab&&lab.querySelector(".mut");if(hm&&hm.dataset.r428!="1"){hm.dataset.r428="1";hm.textContent="Beacons every 1–6 or 12 hours (12 by default), only with a location."}}
@@ -9802,7 +9814,7 @@ function rdnNoLocDraw(){var d=document.querySelector('[data-rdn="set"]');if(!d)r
  var noL=false,noN=false;
  if(LL){var v=LL.value;noL=v=="off"||(v=="live"||v=="app")&&!lp&&!c.llat||v=="hand"&&!typed()}
  if(NL){var w=NL.value;noN=w=="off"||w=="app"&&!lp&&!c.lat||w=="hand"&&!typed()}else if(ls&&!LL){noN=ls.value=="OFF"||!c.lat&&!lp&&!typed()}
- rdnNoLocNote("rdnNoLocLL",on&&noL,LL&&LL.closest("label"));rdnNoLocNote("rdnNoLocNL",on&&noN,NL?NL.closest("label"):ls&&ls.closest("label"));
+ rdnNoLocNote("rdnNoLocLL",on&&noL,LL&&LL.closest("label"),true);rdnNoLocNote("rdnNoLocNL",on&&noN,NL?NL.closest("label"):ls&&ls.closest("label"),true);
  var cur=bs&&bs.value!="OFF";rdnNoLocNote("rdnNoLocB",on&&cur&&(RDN.on?(LL?noL:noN):noN),bs&&bs.closest("label"))}
 var _rdnSetDraw428=rdnSetDraw;rdnSetDraw=function(){var r=_rdnSetDraw428.apply(this,arguments);try{rdnNoLocDraw();rdnRptLetterLock()}catch(e){}return r};
 document.addEventListener("change",function(e){try{if(e.target.closest&&e.target.closest('[data-rdn="set"]'))setTimeout(rdnNoLocDraw,0)}catch(x){}},true);
@@ -9860,6 +9872,71 @@ var RDN_NOANS_T="⚠️ The radio isn't answering the app",
 var _rdnOldDraw429=rdnOldDraw;rdnOldDraw=function(){var r=_rdnOldDraw429.apply(this,arguments);try{var b=$("rdnOld");if(b&&rdnNoAnswer()){var t=b.querySelector("b"),m=b.querySelector(".small");
   if(t&&t.textContent!==RDN_NOANS_T)t.textContent=RDN_NOANS_T;if(m&&m.textContent.indexOf("isn't")<0)m.textContent=RDN_NOANS_M+" Sending is off until it answers."}}catch(e){}return r};
 var _rdnOldPop429=rdnOldPop;rdnOldPop=function(){var r=_rdnOldPop429.apply(this,arguments);try{var o=$("rdnOldPop");if(o&&rdnNoAnswer()){var h=o.querySelector("h3"),m=o.querySelector(".small");if(h)h.textContent=RDN_NOANS_T;if(m)m.textContent=RDN_NOANS_M}}catch(e){}return r};
+
+/* ==== v4.30: the "not answering" wait really is 30 s (an older v4.13 line set RDN_OLD_WAIT=15000 after v4.29's 30000);
+   "won't beacon" notes sit inside the When linked / When not linked boxes (they squashed the two boxes, Pete 22:15). ==== */
+RDN_OLD_WAIT=30000;
+/* v4.30 (Pete 22:21): a station removed with ✕ (e.g. an old repeater) stayed on the Map - the radio's SYNC list (STN / RPT,
+   kept until the radio is switched off) and the traffic lines from older packets brought it back. Now ✕ remembers the
+   removal: older radio-memory lines and older packets no longer bring it back or draw lines to it; only a NEW packet from it
+   (or relayed by it) does. */
+RDN.hid=(function(){try{return JSON.parse(store("rdn_hid")||"{}")||{}}catch(e){return{}}})();
+function rdnHidSave(){try{var n=Date.now(),o={};for(var k in RDN.hid)if(n-RDN.hid[k]<7*86400000)o[k]=RDN.hid[k];RDN.hid=o;store("rdn_hid",JSON.stringify(o))}catch(e){}}
+function rdnHidForms(c){c=String(c||"").toUpperCase();var m=/^(.*)-([A-F])$/.exec(c),n=/^(.*)-(1[0-5])$/.exec(c);return[c,m?m[1]+"-"+(10+"ABCDEF".indexOf(m[2])):n?n[1]+"-"+"ABCDEF"[+n[2]-10]:c]}
+function rdnHidT(c){var f=rdnHidForms(c),t=0;f.forEach(function(x){if(RDN.hid[x]>t)t=RDN.hid[x]});return t}
+document.addEventListener("click",function(e){var x=e.target.closest&&e.target.closest("[data-rdx]");if(x){var c=String(x.dataset.rdx).toUpperCase();RDN.hid[c]=Date.now();rdnHidSave()}},true);
+var _rdnStnLine430=rdnStnLine;rdnStnLine=function(kind,kv){var c=String(kv&&kv.call||"").toUpperCase(),h=rdnHidT(c);if(h){var t=Date.now()-Math.max(0,+kv.t||0)*1000;if(t<=h)return}return _rdnStnLine430.apply(this,arguments)};
+var _rdnLinks430=rdnLinks;rdnLinks=function(){var L=_rdnLinks430.apply(this,arguments);if(!Object.keys(RDN.hid).length)return L;
+ return L.filter(function(l){var ha=rdnHidT(l.a),hb=rdnHidT(l.b);return!((ha&&l.t<=ha)||(hb&&l.t<=hb))})};
+var _rdnRx430=rdnRx;rdnRx=function(u){try{if(Object.keys(RDN.hid).length){var f=rdnAxDec(u),ch=0;[f.src].concat((f.path||[]).filter(function(p){return p&&p.h}).map(function(p){return p.c})).forEach(function(c){rdnHidForms(c).forEach(function(x){if(RDN.hid[x]){delete RDN.hid[x];ch=1}})});if(ch)rdnHidSave()}}catch(e){}
+ return _rdnRx430.apply(this,arguments)};
+/* v4.30 (Pete 10 Dec 22:26-22:27): GB3XO (M0XOO-A) was re-used from an old repeater whose nickname was "QTH", and the app showed
+   "Last beacon: QTH". For the fixed-name repeaters (RDN_NAMES: GB3XO) the beacon's nickname is never shown - the app shows
+   the fixed name instead (station box, last beacon, radio-memory lines, Stations text). Packets still show the frame as on air. */
+function rdnFixNick(c,tx){c=String(c||"").toUpperCase();var n=RDN_NAMES[c];if(!n)return tx;tx=String(tx||"");var i=tx.indexOf(";");return n+(i>=0?tx.slice(i):"")}
+var _rdnBcnLine430=rdnBcnLine;rdnBcnLine=function(call){var c=String(call||"").toUpperCase(),b=RDN.bcn[c];if(b&&RDN_NAMES[c]&&b.tx!==rdnFixNick(c,b.tx)){b.tx=rdnFixNick(c,b.tx)}return _rdnBcnLine430.apply(this,arguments)};
+var _rdnStnLine430n=rdnStnLine;rdnStnLine=function(kind,kv){if(kv&&RDN_NAMES[String(kv.call||"").toUpperCase()]){kv=Object.assign({},kv);if(kind=="RPT")kv.name=RDN_NAMES[String(kv.call).toUpperCase()];if(kv.last)kv.last=rdnFixNick(kv.call,kv.last)}return _rdnStnLine430n.call(this,kind,kv)};
+var _rdnRx430n=rdnRx;rdnRx=function(){var r=_rdnRx430n.apply(this,arguments);try{Object.keys(RDN_NAMES).forEach(function(c){var b=RDN.bcn[c];if(b&&b.tx!==rdnFixNick(c,b.tx)){b.tx=rdnFixNick(c,b.tx);store("rdn_bcn",JSON.stringify(RDN.bcn))}
+  var S=RDN.stations[c];if(S&&S.text&&S.text!==rdnFixNick(c,S.text))S.text=rdnFixNick(c,S.text)})}catch(e){}return r};
+(function(){try{var ch=0;Object.keys(RDN_NAMES).forEach(function(c){var b=RDN.bcn&&RDN.bcn[c];if(b&&b.tx!==rdnFixNick(c,b.tx)){b.tx=rdnFixNick(c,b.tx);ch=1}var S=RDN.stations&&RDN.stations[c];if(S&&S.text)S.text=rdnFixNick(c,S.text)});if(ch)store("rdn_bcn",JSON.stringify(RDN.bcn))}catch(e){}})();
+/* v4.30 (Pete 10 Dec 22:36): the radio link lives in the MAIN window, but the USB button in a pop-out opened the cable in the
+   pop-out itself - so after a drop-out the link ended up in the wrong window. Now in any pop-out (Redinet console / panel or
+   a ⧉ tab window) USB, Bluetooth and Disconnect act on the main window: USB re-opens the cable already allowed there (no
+   port picker needed - Chrome remembers it); with no allowed cable yet it says to press USB in the main window. */
+if(WEB&&navigator.serial&&typeof rdnUsbOpen=="function"){var _rdnUsbOpen430=rdnUsbOpen;rdnUsbOpen=function(port){try{var i=port.getInfo();store("rdn_lastport",JSON.stringify(i))}catch(e){}return _rdnUsbOpen430.apply(this,arguments)}}
+function rdnUsbAgain(){if(!(WEB&&navigator.serial))return"USB needs Chrome or Edge on a computer.";if(RDN.on||RDN.connecting)return"";
+ var want=loadJSON("rdn_lastport",{}),real=navigator.serial.requestPort;
+ navigator.serial.requestPort=function(){return navigator.serial.getPorts().then(function(L){if(!L.length){var e=new Error("No cable allowed yet");e.name="NotFoundError";throw e}
+   var m=L.filter(function(p){try{var i=p.getInfo();return i.usbVendorId==want.usbVendorId&&i.usbProductId==want.usbProductId}catch(x){return false}});return(m[0]||L[0])})};
+ try{rdnUsbConnect()}finally{navigator.serial.requestPort=real}return""}
+if(typeof RDN_POP!="undefined"&&RDN_POP||typeof TAB_POP!="undefined"&&TAB_POP){
+ var rdnMainW=function(){try{var w=window.opener,n=0;while(w&&!w.closed&&(w.RDN_POP||w.TAB_POP)&&n++<8)w=w.opener;return w&&!w.closed&&w.RDN&&!w.RDN_POP&&!w.TAB_POP?w:null}catch(e){return null}};
+ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#rdnUsb,#rdnCon,#rdnDis");if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+  var o=rdnMainW(),say=function(t){try{rdnStat(t)}catch(x){}};if(!o)return say("Main window closed – reopen the app; the radio links in the main window.");
+  try{if(b.id=="rdnDis"){o.rdnDisconnect();return}
+   if(b.id=="rdnCon"){say("Bluetooth links from the main window – press Bluetooth there.");try{o.focus()}catch(x){}return}
+   o.rdnStat("Re-linking the USB cable (from a pop-out)…");var w=o.rdnUsbAgain();if(w)say(w);
+   setTimeout(function(){if(!o.RDN.on&&!o.RDN.connecting){say("No cable to re-link yet – press 🔌 USB in the main window once and pick the cable.");try{o.focus()}catch(x){}}},1500)}catch(x){say("Couldn't reach the main window: "+(x.message||x))}},true)}
+
+/* v4.30 (Pete 22:42 "map keeps glitching still"): every packet heard redrew the whole Redinet map (tiles, pins, lines) even
+   when nothing on it had changed, so it flashed - in the main window and in pop-outs. Now the map is only redrawn when
+   something you can see changes: a pin (place, name, colour), a traffic line (colour / thickness), the map size, the
+   Stations / Repeaters filter, or you move / zoom it. */
+var _lmDraw430=lmDraw;lmDraw=function(el,P,keep){if(!el||el.id!="rdnMap"||!P)return _lmDraw430.apply(this,arguments);
+ try{var v=el._lm||{},pts=P.map(function(p){return[p.lat==null?"":(+p.lat).toFixed(5),p.lon==null?"":(+p.lon).toFixed(5),p.label||"",p.call||"",p.col||"",p.fg||""].join(",")}).join(";"),
+  L=(el._L||[]).map(function(l){return[l.a&&l.a.lat,l.a&&l.a.lon,l.b&&l.b.lat,l.b&&l.b.lon,l.col,l.w].join(",")}).join(";"),
+  sg=[pts,L,el.offsetWidth,el.offsetHeight,el.className,keep&&v.c?v.c.lat.toFixed(6)+","+v.c.lon.toFixed(6)+","+v.z:"fit",(RDN.sel||""),JSON.stringify(typeof rdnStaF=="function"?rdnStaF():0),rdnTrafOn()?1:0,Object.keys(RDN.bcn||{}).length].join("|");
+  if(el.childNodes.length&&el._sig428===sg)return;var r=_lmDraw430.apply(this,arguments);el._sig428=sg;return r}catch(e){return _lmDraw430.apply(this,arguments)}};
+/* v4.30 (Pete 22:49 "live meter shows nothing"): the meter only filled from packets heard after the app was opened, so after
+   a reload / reconnect it stayed empty until the next packet. Now it starts from the last 20 heard packets in the log that
+   carry a signal reading, and says why when there are none (not linked / no signal readings - Redinet 3.0+ sends them). */
+function rdnMeterSeed(){if(RDN.meter&&RDN.meter.length)return;RDN.meter=(RDN.log||[]).filter(function(e){return e.dir=="RX"&&e.rssi!=null&&!isNaN(+e.rssi)}).slice(0,20).map(function(e){return{t:e.t,c:rdnRptFix(String(e.txt||"").split(">")[0]),rssi:+e.rssi}})}
+var _rdnMeterDraw430=rdnMeterDraw;rdnMeterDraw=function(){var m=$("rdnMeter");if(!m)return;try{if(!RDN_POP)rdnMeterSeed()}catch(e){}
+ if(!RDN.meter||!RDN.meter.length){var t=!RDN.on?"Link a radio – the signal of each packet it hears shows here (the last 20).":(RDN.log||[]).some(function(e){return e.dir=="RX"})?"No signal readings yet – the radio's firmware sends one with each packet from Redinet 3.0 on.":"Listening – the signal of each packet heard shows here (the last 20).";
+  if(m.textContent!==t)m.textContent=t;return}
+ var k=RDN.meter.length+"|"+RDN.meter[0].t;if(m._k===k&&m.children.length)return;m._k=k;return _rdnMeterDraw430.apply(this,arguments)};
+var _rdnDraw430m=rdnDraw;rdnDraw=function(){var r=_rdnDraw430m.apply(this,arguments);try{rdnMeterDraw()}catch(e){}return r};
+setTimeout(function(){try{rdnMeterDraw()}catch(e){}},1500);
 
 </script>
 </body></html>
