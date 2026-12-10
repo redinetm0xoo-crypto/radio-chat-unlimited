@@ -7454,13 +7454,16 @@ setInterval(function(){try{rdnLocAuto()}catch(e){}},60000);
    hello. Now: after a Quansheng USB link comes up, the app sends GET 1.5 s later (and again at 4 s) if no CFG has come,
    hello or not; a CFG's fw= ("K5V1 2.5") gives the radio's version when no hello came. Minimum Quansheng firmware is
    now 2.5 (the version with the link fix). ==== */
-RDN_K5_MIN="2.5";
+RDN_K5_MIN="2.5";var RDN_OLD_WAIT=30000;
 var _rdnUp395=rdnUp;rdnUp=function(){var r=_rdnUp395.apply(this,arguments);
  if(RDN.link=="usb"&&!(RDN.radio&&RDN.radio.kind=="mini")){var at=Date.now();RDN.upT=at;
   var ask=function(){if(RDN.upT!==at||!RDN.on||RDN.rcfgLive||(RDN.radio&&RDN.radio.kind=="mini"))return;rdnSend06("GET")};
-  setTimeout(ask,1500);setTimeout(ask,4000);
-  setTimeout(function(){if(RDN.upT!==at||!RDN.on||RDN.rcfgLive||(RDN.radio&&RDN.radio.kind=="mini"))return;   /* no settings answer: too old */
-   if(!RDN.radio)RDN.radio={kind:"k5",ver:"",nohello:1,t:Date.now()};rdnOldCheck()},6000)}
+  [1500,4000,7000,10000,14000,18000,22000,26000].forEach(function(t){setTimeout(ask,t)});
+  /* v4.29: only after 30 s of asking with no answer is the radio called old; it keeps asking every 10 s after that and the
+     first CFG / hello clears it (a noisy or dropping cable used to lose one answer and show "old firmware") */
+  setTimeout(function(){if(RDN.upT!==at||!RDN.on||RDN.rcfgLive||(RDN.radio&&RDN.radio.kind=="mini"))return;   /* no settings answer */
+   if(!RDN.radio)RDN.radio={kind:"k5",ver:"",nohello:1,t:Date.now()};rdnOldCheck();
+   var iv=setInterval(function(){if(RDN.upT!==at||!RDN.on||RDN.rcfgLive){clearInterval(iv);return}rdnSend06("GET")},10000)},RDN_OLD_WAIT)}
  return r};
 var _rdnText395=rdnText;rdnText=function(s,sim){var r=_rdnText395.apply(this,arguments);var m=/^CFG;(.*)$/.exec(String(s).trim());
  if(m){var fw=(rdnKV(m[1]).fw||""),v=/^K5V\d\s+(\d+\.\d+)/i.exec(fw);
@@ -9845,6 +9848,18 @@ rdnGbLock=function(){var d=document.querySelector('[data-rdn="set"]'),c=RDN.rcfg
  var tb=d.querySelector("td b");if(tb&&String(c.call||"").toUpperCase()=="M0XOO-A"&&!tb.dataset.nm){tb.dataset.nm=1;tb.textContent="GB3XO (M0XOO-A)"}};
 var _rdnSetSave428g=rdnSetSave;rdnSetSave=function(){try{if(rdnIsGb3xoSet())RDN.rptPick=null}catch(e){}return _rdnSetSave428g.apply(this,arguments)};
 var _rdnPosOf428=rdnPosOf;rdnPosOf=function(c){var f=RDN_FIXPOS[String(c||"").toUpperCase()];return f?f():_rdnPosOf428.apply(this,arguments)};
+/* ==== v4.29 (Pete 10 Dec 21:53: members with up-to-date firmware keep being told "old firmware" while the link drops out).
+   The app called a Quansheng "old" when it didn't answer GET within 6 s (2 asks) - a dropping / noisy cable lost the
+   answer and the member got "Please update firmware". Now: GET asked 8 times over 30 s; after that, if the radio has still
+   reported NO version, the box says the radio isn't answering (cable / ferrite / re-link) instead of "update firmware",
+   keeps asking every 10 s, and clears itself the moment the radio answers. A radio that DOES report a version older than
+   the minimum still gets "Please update firmware". ==== */
+function rdnNoAnswer(){var r=RDN.radio;return!!(RDN.old&&r&&r.nohello&&!r.ver)}
+var RDN_NOANS_T="⚠️ The radio isn't answering the app",
+ RDN_NOANS_M="The app has asked the radio for its settings for 30 seconds with no answer, so it can't tell which firmware it has. If it has Redinet "+RDN_K5_MIN+" or later, the cable link is dropping out: unplug the cable and link again, try another USB port or cable, and fit a ferrite on the cable near the radio. The app keeps asking – this goes away as soon as the radio answers. (Firmware older than "+RDN_K5_MIN+" never answers – update it in Radio Firmware.)";
+var _rdnOldDraw429=rdnOldDraw;rdnOldDraw=function(){var r=_rdnOldDraw429.apply(this,arguments);try{var b=$("rdnOld");if(b&&rdnNoAnswer()){var t=b.querySelector("b"),m=b.querySelector(".small");
+  if(t&&t.textContent!==RDN_NOANS_T)t.textContent=RDN_NOANS_T;if(m&&m.textContent.indexOf("isn't")<0)m.textContent=RDN_NOANS_M+" Sending is off until it answers."}}catch(e){}return r};
+var _rdnOldPop429=rdnOldPop;rdnOldPop=function(){var r=_rdnOldPop429.apply(this,arguments);try{var o=$("rdnOldPop");if(o&&rdnNoAnswer()){var h=o.querySelector("h3"),m=o.querySelector(".small");if(h)h.textContent=RDN_NOANS_T;if(m)m.textContent=RDN_NOANS_M}}catch(e){}return r};
 
 </script>
 </body></html>
