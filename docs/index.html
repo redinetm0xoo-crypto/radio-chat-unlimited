@@ -9635,7 +9635,11 @@ if(RDN_POP){(function(){
   try{showTab("rdn")}catch(e){}
   if(RDN_POP=="console"){rdnConOn=function(){return true};try{rdnConApply(true);rdnLayRender()}catch(e){}}
   else{document.body.classList.add("popOne");rdnConOn=function(){return false};try{rdnConApply(false)}catch(e){}try{rdnSegSet(RDN_POP)}catch(e){}
-   var fit=function(){var d=document.querySelector('[data-rdn="'+RDN_POP+'"]');if(!d)return;var mh=(window.innerHeight-24)+"px";if(RDN_POP=="map")mh="";if(d.style.minHeight!==mh)d.style.minHeight=mh;var th=$("rdnThread");if(RDN_POP=="chat"&&th){var r=th.getBoundingClientRect();th.style.setProperty("max-height",Math.max(200,window.innerHeight-r.top-120)+"px","important")}
+   var fit=function(){var d=document.querySelector('[data-rdn="'+RDN_POP+'"]');if(!d)return;var mh=(window.innerHeight-24)+"px";if(RDN_POP=="map"||RDN_POP=="chat")mh="";if(d.style.minHeight!==mh)d.style.minHeight=mh;var th=$("rdnThread");if(RDN_POP=="chat"&&th){/* v4.30b (Pete 23:04, seen on his laptop): this and rdnThreadFit set different heights in turn, so
+     the chat box jumped; now one height that makes the panel fit the window exactly, set only when it changes */
+     var r=th.getBoundingClientRect(),card=th.closest(".card"),cb=card?card.getBoundingClientRect():r,below=Math.max(0,cb.bottom-r.bottom),
+      hh=Math.max(180,Math.floor(window.innerHeight-r.top-below-14))+"px";
+     if(th.style.maxHeight!==hh||th.style.minHeight!==hh){var bot=th.scrollTop+th.clientHeight>=th.scrollHeight-30;th.style.setProperty("max-height",hh,"important");th.style.setProperty("min-height",hh,"important");if(bot)th.scrollTop=th.scrollHeight}}
     var mp=$("rdnMap");if(RDN_POP=="map"&&mp){/* v4.30 (Pete 22:42): leave room for the key and the link details under the map - no scrolling */
      var below=0,n=mp.nextElementSibling;while(n){if(n.offsetParent!==null||n.getClientRects().length){var cs=getComputedStyle(n);below+=n.offsetHeight+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0)}n=n.nextElementSibling}
      var r2=mp.getBoundingClientRect(),hh=Math.max(220,Math.round(window.innerHeight-r2.top-below-30))+"px";if(mp.style.height!==hh){mp.style.height=hh;try{rdnDraw()}catch(e){}}}};fit();window.addEventListener("resize",fit);setInterval(fit,700);document.addEventListener("click",function(){setTimeout(fit,50)},true)}
@@ -9937,6 +9941,11 @@ var _rdnMeterDraw430=rdnMeterDraw;rdnMeterDraw=function(){var m=$("rdnMeter");if
  var k=RDN.meter.length+"|"+RDN.meter[0].t;if(m._k===k&&m.children.length)return;m._k=k;return _rdnMeterDraw430.apply(this,arguments)};
 var _rdnDraw430m=rdnDraw;rdnDraw=function(){var r=_rdnDraw430m.apply(this,arguments);try{rdnMeterDraw()}catch(e){}return r};
 setTimeout(function(){try{rdnMeterDraw()}catch(e){}},1500);
+
+/* v4.30b: in the chat pop-out only the pop-out's own fit sizes the chat box (rdnThreadFit's phone / console sizing made it
+   jump), and a message's "Sent 1/2" status is read from the main window, which holds the send queue. */
+if(typeof RDN_POP!="undefined"&&RDN_POP=="chat"){rdnThreadFit=function(){};
+ var _rdnPubSt430b=rdnPubSt;rdnPubSt=function(m){try{var w=window.opener,n=0;while(w&&!w.closed&&w.RDN_POP&&n++<8)w=w.opener;if(w&&!w.closed&&w.rdnPubSt)return w.rdnPubSt(m)}catch(e){}return _rdnPubSt430b.apply(this,arguments)}}
 
 </script>
 </body></html>
