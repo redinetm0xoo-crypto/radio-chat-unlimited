@@ -9076,7 +9076,7 @@ function rdnSpeedWarn(){var st=$("rdnStat");if(!st)return;var w=$("rdnSpdW"),c=R
  if(w.textContent!=msg)w.textContent=msg}
 setInterval(function(){try{rdnSpeedWarn()}catch(e){}},2000);
 var _rdnOldCheck422b=rdnOldCheck;rdnOldCheck=function(){var r=_rdnOldCheck422b.apply(this,arguments);
- try{var m=rdnRadioModel(),st=$("rdnStat");if(RDN.on&&m&&st&&/^● Connected to Quansheng UV-K5 · /.test(st.textContent))rdnStat("● Connected to "+rdnRadioName()+rdnLinkTag())}catch(e){}return r};
+ try{var m=rdnRadioModel(),st=$("rdnStat");if(RDN.on&&m&&st&&/^● Connected to Quansheng UV-K5 · /.test(st.dataset.full||st.textContent))rdnStat("● Connected to "+rdnRadioName()+rdnLinkTag())}catch(e){}return r};
 
 /* ==== v4.22 (Pete 9 Dec 09:34 "When you open the console view ... the last message on the chat thing is shown below the
    scroll"): opening the page in console view left the newest message 130-200 px below the bottom of the chat panel, and
@@ -9946,6 +9946,44 @@ setTimeout(function(){try{rdnMeterDraw()}catch(e){}},1500);
    jump), and a message's "Sent 1/2" status is read from the main window, which holds the send queue. */
 if(typeof RDN_POP!="undefined"&&RDN_POP=="chat"){rdnThreadFit=function(){};
  var _rdnPubSt430b=rdnPubSt;rdnPubSt=function(m){try{var w=window.opener,n=0;while(w&&!w.closed&&w.RDN_POP&&n++<8)w=w.opener;if(w&&!w.closed&&w.rdnPubSt)return w.rdnPubSt(m)}catch(e){}return _rdnPubSt430b.apply(this,arguments)}}
+/* ==== v4.32 (Pete 10 Dec 23:36, phone screenshot "Check the overlap"): on a wide phone / tablet the counters
+   (G B TX R Q Beacon) sat on top of "● Connected to ..." and the 📢 / Listening boxes covered its end. Now the
+   status text never runs under the boxes at the right (it wraps instead), and when the top line hasn't room for the
+   counters as well they go on their own line under the status - shown, no toggle - on any width of 600 or more. ==== */
+function rdnStatNat(st){var k=st.textContent+"|"+window.innerWidth;if(st._natK===k)return st._natW;var mw=st.style.maxWidth,ws=st.style.whiteSpace;
+ var dp=st.style.getPropertyValue("display"),dpp=st.style.getPropertyPriority("display");st.style.maxWidth="none";st.style.whiteSpace="nowrap";st.style.setProperty("display","inline-block","important");
+ var w=st.offsetWidth;st.style.maxWidth=mw;st.style.whiteSpace=ws;if(dp)st.style.setProperty("display",dp,dpp);else st.style.removeProperty("display");st._natK=k;st._natW=w;return w}
+rdnCtrDraw=function(){var st=$("rdnStat"),card=st&&(st.closest(".card")||st.parentNode);if(!card)return;var c=$("rdnCtr"),tg=$("rdnCtrTg"),ln=$("rdnCtrLn"),h=RDN.on&&RDN.stat&&Date.now()-RDN.stat.at<30000?rdnCtrHtml():"";
+ if(!c){c=document.createElement("div");c.id="rdnCtr";card.appendChild(c)}if(!tg){tg=document.createElement("button");tg.id="rdnCtrTg";tg.type="button";tg.title="Radio counters";card.appendChild(tg);tg.onclick=function(e){e.stopPropagation();store("rdn_ctr",store("rdn_ctr")=="1"?"0":"1");rdnCtrDraw()}}
+ if(!ln){ln=document.createElement("div");ln.id="rdnCtrLn";st.insertAdjacentElement("afterend",ln)}
+ var sb=$("rdnRadSt"),ab=$("rdnAnnBtn"),r=14+((sb&&!sb.hidden&&sb.offsetWidth)?sb.offsetWidth+8:0)+((ab&&ab.offsetWidth&&getComputedStyle(ab).display!="none")?ab.offsetWidth+8:0);
+ var wide=rdnCtrWide(),open=store("rdn_ctr")=="1",mode=!h?"none":!wide?"narrow":"top";
+ if(mode=="top"){if(c.innerHTML!==h)c.innerHTML=h;c.hidden=false;c.style.setProperty("display","flex","important");
+  var cw=c.offsetWidth,h2=card.querySelector("h2"),cs=getComputedStyle(card),inner=card.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),
+  used=(h2&&getComputedStyle(h2).display!="block"?h2.offsetWidth+30:0)+rdnStatNat(st);
+  if(used+r+cw+16>inner)mode="line"}
+ var sh=function(e,v){if(e.hidden!==v)e.hidden=v};sh(c,mode!="top");sh(tg,mode!="narrow");sh(ln,!(mode=="line"||(mode=="narrow"&&open)));
+ var tt=open?"▴":"▾";if(tg.textContent!==tt)tg.textContent=tt;
+ [[c,"flex"],[tg,"inline-block"],[ln,"flex"]].forEach(function(x){var d=x[0].hidden?"none":x[1];if(x[0].style.getPropertyValue("display")!==d)x[0].style.setProperty("display",d,"important")});
+ if(!ln.hidden&&ln.innerHTML!==h)ln.innerHTML=h;
+ if(c.style.right!==r+"px")c.style.right=r+"px";if(tg.style.right!==r+"px")tg.style.right=r+"px";
+ /* keep the status text clear of everything at the top right */
+ var res=r+(mode=="top"?c.offsetWidth+8:mode=="narrow"?tg.offsetWidth+8:0),mx=RDN.on?"calc(100% - "+res+"px)":"";
+ /* no room beside the title and the boxes: the status goes on its own line under them, full width */
+ var h2b=card.querySelector("h2"),cs2=getComputedStyle(card),inn=card.clientWidth-parseFloat(cs2.paddingLeft)-parseFloat(cs2.paddingRight),
+  own=RDN.on&&h2b&&getComputedStyle(h2b).display!="block"&&h2b.offsetWidth+12+rdnStatNat(st)+res>inn;
+ if(own){mx="";if(st.style.getPropertyValue("display")!=="block"){st.style.setProperty("display","block","important");st.style.setProperty("margin","6px 0 0","important")}}
+ else if(st.style.getPropertyValue("display")){st.style.removeProperty("display");st.style.removeProperty("margin")}
+ if(st.style.maxWidth!==mx)st.style.maxWidth=mx;st.style.verticalAlign="top"};
+try{rdnCtrDraw()}catch(e){}
+/* v4.32 (Pete 23:37 "Change to Connected UV K5"): the status reads just "● Connected UV-K5" (UV-5R Mini for the
+   Mini); the full text (firmware, link) stays in its tooltip and in data-full for anything that checks it. */
+function rdnStatShort(t){var m=/^● Connected to (.+)$/.exec(t||"");if(!m)return null;var n=m[1];
+ if(/UV-?5R Mini/i.test(n))return"● Connected UV-5R Mini";if(/UV-?K5/i.test(n))return"● Connected UV-K5";return null}
+var _rdnStat432=rdnStat;rdnStat=function(t){var e=$("rdnStat");if(e&&e.dataset.full&&t===e.textContent)t=e.dataset.full;
+ var r=_rdnStat432.apply(this,[t]);e=$("rdnStat");if(e){var full=e.textContent,sh=rdnStatShort(full);
+  if(sh){e.dataset.full=full;e.title=full.replace(/^● /,"");e.textContent=sh}else{delete e.dataset.full;e.removeAttribute("title")}}return r};
+try{var _e=$("rdnStat");if(_e&&RDN.on)rdnStat(_e.textContent)}catch(e){}
 
 </script>
 </body></html>
