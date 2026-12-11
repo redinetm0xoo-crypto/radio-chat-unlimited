@@ -10139,6 +10139,27 @@ document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest||
 /* console view / pop-outs: the Stations box's buttons (Ping all, Find repeaters ...) were only redrawn while Stations was the
    selected tab - in console view they stayed greyed from before the radio was linked. Redraw them every second there too. */
 setInterval(function(){try{if(RDN.seg!="sta"&&$("rdnGPingAll")&&($("rdnCnsl")||RDN_POP)&&(curTab=="rdn"||RDN_POP))rdnStaTopDraw()}catch(e){}},1000);
+/* ==== v4.35 (Pete 11 Dec 11:21 "QTH repeater is showing on map and not list ... This repeater doesnt exist anymore and no way
+   of getting rid unless clear all"). The Map also drew repeater masts from saved beacons (RDN.bcn) of repeaters that are no
+   longer in the Stations list, and Clear stations list never cleared those beacons. Now:
+   1. a mast from a saved beacon is drawn only if that repeater (-A or -10 form) is in the Stations list and not removed;
+   2. tapping a repeater mast on the Map has "✕ Remove from map and list" (both forms, same 7-day memory as the list's ✕);
+   3. Clear stations list also clears the saved beacons. ==== */
+/* GB3XO (fixed position) always stays on the Map, even when removed from someone's list (Pete 11:24) */
+function rdnFixedRpt(c){return rdnHidForms(c).some(function(f){return!!(typeof RDN_FIXPOS!="undefined"&&RDN_FIXPOS[f])})}
+function rdnInList(c){return rdnHidForms(c).some(function(f){return!!RDN.stations[f]})}
+var _lmDraw435=lmDraw;lmDraw=function(el,P,keep){if(!el||el.id!="rdnMap")return _lmDraw435.apply(this,arguments);var sv=RDN.bcn,b={};
+ try{Object.keys(sv).forEach(function(k){if(!rdnIsRpt(k)){b[k]=sv[k];return}var h=rdnHidT(k);if(rdnFixedRpt(k)||(rdnInList(k)&&!(h&&(sv[k].t||0)<=h)))b[k]=sv[k]})}catch(e){b=sv}
+ RDN.bcn=b;try{return _lmDraw435.apply(this,arguments)}finally{RDN.bcn=sv}};
+function rdnRptRemove(c){var n=Date.now();rdnHidForms(c).forEach(function(f){RDN.hid[f]=n;delete RDN.stations[f];delete RDN.bcn[f]});rdnHidSave();
+ try{store("rdn_bcn",JSON.stringify(RDN.bcn))}catch(e){}if(RDN.sel&&rdnHidForms(c).indexOf(RDN.sel)>=0)RDN.sel=null;rdnSave();try{rdnCnt()}catch(e){}
+ var pop=$("rdnStaInfo");if(pop){pop.hidden=true;pop.dataset.call=""}rdnDraw()}
+var _rdnStaInfoDraw435=rdnStaInfoDraw;rdnStaInfoDraw=function(){var r=_rdnStaInfoDraw435.apply(this,arguments);try{var pop=$("rdnStaInfo"),c=pop&&pop.dataset.call;
+  if(pop&&!pop.hidden&&c&&rdnIsRpt(c)&&!rdnFixedRpt(c)&&!pop.querySelector("[data-rdrm]")){var d=document.createElement("div");d.style.marginTop="6px";
+   d.innerHTML='<button type="button" class="btn sm alt" data-rdrm="'+esc(c)+'" title="Remove this repeater from your map and Stations list. It comes back only if it is heard again.">✕ Remove from map and list</button>';pop.appendChild(d)}}catch(e){}return r};
+document.addEventListener("click",function(e){var x=e.target.closest&&e.target.closest("[data-rdrm]");if(!x)return;e.preventDefault();e.stopPropagation();rdnRptRemove(x.dataset.rdrm)},true);
+window.addEventListener("click",function(e){if(!(e.target&&e.target.id=="rdnStaClr"&&rdnStaClrDraw.arm>Date.now()))return;
+ setTimeout(function(){if(Object.keys(RDN.stations).length)return;RDN.bcn={};try{store("rdn_bcn","{}")}catch(x){}rdnSave();try{rdnDraw()}catch(x){}},0)},true);
 
 </script>
 </body></html>
